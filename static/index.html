@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<title>Phone Remote</title>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="host"><span class="dot" id="dot" aria-hidden="true"></span><strong id="host">Notebook</strong>
+      <span class="sr-only" id="conn-text">Conectando</span></div>
+    <div class="top-right">
+      <span class="pill" id="battery" hidden></span>
+      <button class="icon-btn" id="slides-btn" type="button" aria-label="Controle de slides"><svg class="ic"><use href="/icons.svg#i-presentation"/></svg></button>
+      <button class="icon-btn" id="sys-btn" type="button" aria-label="Ações do sistema"><svg class="ic"><use href="/icons.svg#i-power"/></svg></button>
+    </div>
+  </header>
+  <div class="banner" id="banner" role="status" hidden></div>
+
+  <main>
+    <section class="view" id="view-control" role="tabpanel" aria-labelledby="tab-control">
+      <div class="control">
+        <div class="card now" id="now" hidden aria-live="polite">
+          <span class="now-ic"><svg class="ic"><use href="/icons.svg#i-music"/></svg></span>
+          <div class="now-text"><div class="now-title" id="now-title"></div><div class="now-sub" id="now-sub"></div></div>
+        </div>
+        <div class="card media-card" id="media-card" aria-label="Reprodução">
+          <div class="media">
+            <button class="btn" data-media="previous" aria-label="Faixa anterior"><svg class="ic fill"><use href="/icons.svg#i-skip-back"/></svg></button>
+            <button class="btn play" data-media="play_pause" id="play" aria-label="Tocar ou pausar">
+              <svg class="ic fill" id="ic-play"><use href="/icons.svg#i-play"/></svg><svg class="ic fill" id="ic-pause"><use href="/icons.svg#i-pause"/></svg>
+            </button>
+            <button class="btn" data-media="next" aria-label="Próxima faixa"><svg class="ic fill"><use href="/icons.svg#i-skip-forward"/></svg></button>
+          </div>
+        </div>
+
+        <div class="card slider-card" id="vol-card">
+          <div class="slider-head">
+            <button class="icon-btn" id="mute" aria-pressed="false" aria-label="Silenciar"><svg class="ic" id="mute-ic"><use href="/icons.svg#i-volume-2"/></svg></button>
+            <span class="label">Volume</span>
+            <output class="value" id="vol-v" for="vol">–</output>
+          </div>
+          <div class="slider-row">
+            <button class="icon-btn" id="vol-down" aria-label="Diminuir volume 5"><svg class="ic"><use href="/icons.svg#i-minus"/></svg></button>
+            <input type="range" id="vol" min="0" max="100" aria-label="Volume">
+            <button class="icon-btn" id="vol-up" aria-label="Aumentar volume 5"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button>
+          </div>
+        </div>
+        <div class="card empty-card" id="vol-off" hidden>Sem dispositivo de áudio neste notebook.</div>
+
+        <div class="card slider-card" id="bri-card" hidden>
+          <div class="slider-head">
+            <span class="icon-static"><svg class="ic"><use href="/icons.svg#i-sun"/></svg></span>
+            <span class="label">Brilho da tela</span>
+            <output class="value" id="bri-v" for="bri">–</output>
+          </div>
+          <div class="slider-row">
+            <button class="icon-btn" id="bri-down" aria-label="Diminuir brilho 10"><svg class="ic"><use href="/icons.svg#i-minus"/></svg></button>
+            <input type="range" id="bri" min="0" max="100" aria-label="Brilho da tela">
+            <button class="icon-btn" id="bri-up" aria-label="Aumentar brilho 10"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-apps" role="tabpanel" aria-labelledby="tab-apps" hidden>
+      <div class="apps-head">
+        <h1>Apps</h1>
+        <button class="chip" id="edit-toggle" type="button">Editar</button>
+      </div>
+      <div class="envs" id="envs-box" hidden>
+        <h2 class="sub">Ambientes</h2>
+        <div class="chips" id="envs"></div>
+        <ul class="rows env-rows" id="env-rows" hidden></ul>
+        <h2 class="sub">Aplicativos</h2>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <ul class="rows" id="rows" hidden></ul>
+      <button class="btn add" id="add-app" type="button" hidden><svg class="ic"><use href="/icons.svg#i-plus"/></svg>Adicionar app</button>
+      <p class="hint" id="apps-empty" hidden>Nenhum app na lista. Toque em Editar e depois em Adicionar app.</p>
+    </section>
+
+    <section class="view" id="view-desk" role="tabpanel" aria-labelledby="tab-desk" hidden>
+      <div class="desk" id="desk"></div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Áreas">
+    <button class="tab" role="tab" id="tab-control" data-view="control" aria-selected="true"><svg class="ic"><use href="/icons.svg#i-sliders-horizontal"/></svg><span>Controle</span></button>
+    <button class="tab" role="tab" id="tab-apps" data-view="apps" aria-selected="false"><svg class="ic"><use href="/icons.svg#i-layout-grid"/></svg><span>Apps</span></button>
+    <button class="tab" role="tab" id="tab-desk" data-view="desk" aria-selected="false"><svg class="ic"><use href="/icons.svg#i-timer"/></svg><span>Mesa</span></button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="sheet-wrap" id="sheet" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head"><h2 id="sheet-title">Adicionar app</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
+      <input class="search" id="sheet-search" type="search" placeholder="Buscar app" aria-label="Buscar app" autocomplete="off">
+      <ul class="rows sheet-list" id="sheet-list"></ul>
+    </div>
+  </div>
+
+  <div class="overlay slides" id="slides" hidden>
+    <button class="icon-btn slides-close" id="slides-close" type="button" aria-label="Fechar controle de slides"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button>
+    <button class="btn slide-btn" id="slide-prev" type="button" aria-label="Slide anterior"><svg class="ic"><use href="/icons.svg#i-arrow-left"/></svg><span>Anterior</span></button>
+    <button class="btn slide-btn next" id="slide-next" type="button" aria-label="Próximo slide"><svg class="ic"><use href="/icons.svg#i-arrow-right"/></svg><span>Próximo</span></button>
+  </div>
+
+  <div class="sheet-wrap" id="sys-sheet" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sys-title">
+      <div class="sheet-head"><h2 id="sys-title">Sistema</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
+      <div id="sys-body"></div>
+    </div>
+  </div>
+
+  <div class="overlay shot" id="shot" hidden>
+    <img id="shot-img" alt="Captura da tela do notebook">
+    <div class="shot-bar">
+      <a class="btn" id="shot-save" download="captura.png">Salvar</a>
+      <button class="btn" id="shot-close" type="button">Fechar</button>
+    </div>
+  </div>
+
+  <div class="sheet-wrap" id="env-sheet" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="env-title">
+      <div class="sheet-head"><h2 id="env-title">Apps do ambiente</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
+      <ul class="rows sheet-list" id="env-list"></ul>
+      <button class="btn add" id="env-save" type="button">Salvar</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="unpaired" hidden>
+    <div class="overlay-card">
+      <svg class="ic big"><use href="/icons.svg#i-smartphone"/></svg>
+      <h2>Celular não pareado</h2>
+      <p>No notebook, clique no ícone do Phone Remote na bandeja do Windows, escolha
+        <b>Abrir ou visualizar QR Code</b> e aponte a câmera deste celular.</p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/connection.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/control.js"></script>
+<script src="/js/apps.js"></script>
+<script src="/js/pomodoro.js"></script>
+<script src="/js/desk.js"></script>
+<script src="/js/system.js"></script>
+<script src="/js/slides.js"></script>
+<script src="/js/boot.js"></script>
+</body>
+</html>
