@@ -12,10 +12,6 @@ from agent.services.nowplaying import NowPlaying, friendly_app
     ("chrome.exe", "Chrome"), ("MSEdge", "Edge"), ("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "Media Player"),
     ("meuplayer.exe", "Meuplayer"), ("", None), (None, None),
 ])
-
-@pytest.mark.skipif(sys.platform == "win32", reason="no Windows o provedor real é suportado")
-def test_default_provider_unsupported_off_windows():
-
 def test_friendly_app(raw, expected):
     assert friendly_app(raw) == expected
 
@@ -70,6 +66,7 @@ def test_missing_library_marks_unsupported():
     assert run(NowPlaying(missing).get()) == {"supported": False, "available": False}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no Windows o provedor real é suportado")
 def test_default_provider_unsupported_off_windows():
     assert run(NowPlaying().get()) == {"supported": False, "available": False}
 
