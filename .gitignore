@@ -1,0 +1,19 @@
+# Segredos e dados do usuário: nunca versionar
+config.json
+config.json.bad
+config.json.tmp
+*.log
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Build
+build/
+dist/
+*.spec.bak
+Output/
