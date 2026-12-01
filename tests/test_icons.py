@@ -101,7 +101,8 @@ def test_targets_without_a_file_are_not_extracted(tmp_path):
     assert ex.calls == []  # URL e protocolos: sem arquivo; o painel usa o glifo genérico
 
 
-def test_no_extractor_off_windows_returns_none(tmp_path, exe):
+def test_no_extractor_off_windows_returns_none(tmp_path, exe, monkeypatch):
+    monkeypatch.setattr(L.sys, "platform", "linux")  # simula não-Windows mesmo quando o CI roda no Windows
     assert L.Launcher(cache_dir=tmp_path).icon_png(exe) is None
 
 
