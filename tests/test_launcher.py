@@ -226,7 +226,8 @@ def test_guard_is_per_target(env):
 
 
 # ---------- sem Windows ----------
-def test_without_windows_nothing_is_opened_and_message_is_generic():
+def test_without_windows_nothing_is_opened_and_message_is_generic(monkeypatch):
+    monkeypatch.setattr(L.sys, "platform", "linux")  # simula não-Windows mesmo quando o CI roda no Windows
     launcher = L.Launcher()
     with pytest.raises(Unavailable) as exc:
         launcher.open("calc.exe")
