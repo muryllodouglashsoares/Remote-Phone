@@ -21,6 +21,8 @@
     PR.$$("[data-act]", body).forEach(function (b) {
       b.addEventListener("click", function () { run(b.getAttribute("data-act")); });
     });
+    body.insertAdjacentHTML("beforeend", '<div id="screen-opts"></div>');
+    if (PR.kioskUI) PR.kioskUI.render($("#screen-opts"));  // preferências deste celular (manter a tela ligada)
   }
 
   function run(id) {

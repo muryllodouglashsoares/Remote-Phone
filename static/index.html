@@ -14,10 +14,11 @@
 <body>
 <div id="app">
   <header class="top">
-    <div class="host"><span class="dot" id="dot" aria-hidden="true"></span><strong id="host">Notebook</strong>
+    <div class="host"><span class="dot" id="dot" aria-hidden="true"></span><strong id="host">Notebook</strong><time class="host-time" id="clock"></time>
       <span class="sr-only" id="conn-text">Conectando</span></div>
     <div class="top-right">
       <span class="pill" id="battery" hidden></span>
+      <button class="icon-btn" id="fs-btn" type="button" aria-pressed="false" aria-label="Tela cheia"><svg class="ic" id="fs-ic"><use href="/icons.svg#i-maximize"/></svg></button>
       <button class="icon-btn" id="slides-btn" type="button" aria-label="Controle de slides"><svg class="ic"><use href="/icons.svg#i-presentation"/></svg></button>
       <button class="icon-btn" id="sys-btn" type="button" aria-label="Ações do sistema"><svg class="ic"><use href="/icons.svg#i-power"/></svg></button>
     </div>
@@ -75,16 +76,28 @@
         <h1>Apps</h1>
         <button class="chip" id="edit-toggle" type="button">Editar</button>
       </div>
-      <div class="envs" id="envs-box" hidden>
-        <h2 class="sub">Ambientes</h2>
-        <div class="chips" id="envs"></div>
-        <ul class="rows env-rows" id="env-rows" hidden></ul>
-        <h2 class="sub">Aplicativos</h2>
-      </div>
-      <div class="tiles" id="tiles"></div>
+      <div class="tiles" id="tiles" aria-label="Aplicativos"></div>
+      <div class="tiles skeleton" id="apps-loading" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
       <ul class="rows" id="rows" hidden></ul>
       <button class="btn add" id="add-app" type="button" hidden><svg class="ic"><use href="/icons.svg#i-plus"/></svg>Adicionar app</button>
       <p class="hint" id="apps-empty" hidden>Nenhum app na lista. Toque em Editar e depois em Adicionar app.</p>
+      <div class="state-box" id="apps-error" role="alert" hidden>
+        <p>Não foi possível carregar os apps. O painel tenta de novo quando o notebook voltar.</p>
+        <button class="chip" id="apps-retry" type="button">Tentar de novo</button>
+      </div>
+
+      <section class="envs" id="envs-box" aria-label="Ambientes">
+        <button class="envs-toggle" id="envs-toggle" type="button" aria-expanded="false" aria-controls="envs-body">
+          <svg class="ic"><use href="/icons.svg#i-layers"/></svg><span>Ambientes</span><span class="count" id="envs-count" hidden></span>
+          <svg class="ic chev"><use href="/icons.svg#i-chevron-down"/></svg>
+        </button>
+        <div class="envs-body" id="envs-body" hidden>
+          <div class="chips" id="envs"></div>
+          <ul class="rows env-rows" id="env-rows" hidden></ul>
+          <p class="hint" id="envs-empty" hidden>Nenhum ambiente ainda. Crie um para abrir vários apps de uma vez.</p>
+          <button class="chip new-env" id="env-new" type="button"><svg class="ic"><use href="/icons.svg#i-plus"/></svg>Novo ambiente</button>
+        </div>
+      </section>
     </section>
 
     <section class="view" id="view-desk" role="tabpanel" aria-labelledby="tab-desk" hidden>
@@ -136,10 +149,13 @@
   <div class="sheet-wrap" id="env-sheet" hidden>
     <div class="backdrop" data-close></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="env-title">
-      <div class="sheet-head"><h2 id="env-title">Apps do ambiente</h2>
+      <div class="sheet-head"><h2 id="env-title">Novo ambiente</h2>
         <button class="icon-btn" data-close aria-label="Fechar"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
+      <label class="field-label" for="env-name">Nome</label>
+      <input class="search" id="env-name" type="text" maxlength="40" autocomplete="off" placeholder="Ex.: Trabalho">
+      <p class="field-label">Aplicativos</p>
       <ul class="rows sheet-list" id="env-list"></ul>
-      <button class="btn add" id="env-save" type="button">Salvar</button>
+      <button class="btn add" id="env-save" type="button">Salvar ambiente</button>
     </div>
   </div>
 
@@ -155,6 +171,8 @@
 
 <script src="/js/connection.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/clock.js"></script>
+<script src="/js/kiosk.js"></script>
 <script src="/js/control.js"></script>
 <script src="/js/apps.js"></script>
 <script src="/js/pomodoro.js"></script>

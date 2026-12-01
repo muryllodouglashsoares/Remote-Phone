@@ -10,7 +10,7 @@ def names(res):
 def test_catalog_hides_targets_and_flags_added(client):
     res = client.get("/api/apps/catalog")
     assert res.status_code == 200
-    assert {"key", "name", "added"} == set(res.json()[0])
+    assert {"key", "name", "added", "kind"} == set(res.json()[0])
     assert "notepad.exe" not in res.text and "\\\\" not in res.text
     assert next(c for c in res.json() if c["key"] == "k-calc")["added"] is True  # Calculadora já está na lista
     assert next(c for c in res.json() if c["key"] == "k-notepad")["added"] is False
@@ -80,6 +80,20 @@ def test_app_icon(client, config):
     other = next(a for a in config.apps if a["target"] == "calc.exe")
     assert client.get(f"/api/apps/{other['id']}/icon").status_code == 404  # sem ícone: o painel usa letra
     assert client.get("/api/apps/nao-existe/icon").status_code == 404
+    assert "max-age" in res.headers["cache-control"]  # o navegador guarda o ícone: reabrir o painel é instantâneo
+
+
+def test_catalog_icon(client):
+    res = client.get("/api/apps/catalog/k-notepad/icon")
+    assert res.status_code == 200 and res.content == PNG
+    assert client.get("/api/apps/catalog/k-calc/icon").status_code == 404   # sem ícone real: glifo genérico
+    assert client.get("/api/apps/catalog/inventado/icon").status_code == 404
+    assert client.get("/api/apps/catalog/..%5Cx/icon").status_code == 404
+
+
+def test_catalog_has_kind_instead_of_letters(client):
+    kinds = {c["key"]: c["kind"] for c in client.get("/api/apps/catalog").json()}
+    assert kinds["k-calc"] == "calculator" and all(kinds.values())
 
 
 def test_changes_survive_restart(client, config, tmp_path):

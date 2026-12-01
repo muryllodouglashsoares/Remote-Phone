@@ -60,3 +60,25 @@ que não apaga dados em silêncio). Release automatizada por tag em GitHub Actio
 ## 13. Serviços substituíveis
 Cada integração com o Windows é uma classe pequena injetada em `create_app`. Isso permite testar rotas, validação e segurança sem hardware —
 e foi o que viabilizou 160+ testes. O custo: o comportamento real das classes `Windows*` só se prova em Windows (ver roteiro manual).
+
+
+## 14. Abrir app = iniciar, localizar a janela, maximizar e ativar (`agent/services/windows.py`)
+- **Iniciar** com `ShellExecuteExW` (mesma semântica de `os.startfile`: exe, `.lnk`, pasta, URL, protocolo), que devolve o PID quando o Windows informa um.
+- **Achar a janela sem atraso fixo:** uma thread de segundo plano consulta as janelas de aplicativo (visíveis, sem dono, com moldura e título, não *cloaked*) com intervalo crescente (0,1→0,5 s) até 20 s, e age assim que a janela existe. Primeiro procura janelas do PID e de seus filhos; se o processo já saiu (UWP, apps que repassam a uma instância aberta) aceita a janela **nova** ou a que ganhou o foco. A requisição do celular não espera.
+- **Já aberto:** se o exe tem janela, ela é restaurada, maximizada e ativada em vez de abrir outra instância. Aberto **sem** janela (bandeja) → inicia o alvo normalmente. Atalho com argumentos (ex.: perfil do Chrome) não é tratado como "o app aberto". Toques repetidos em até 4 s não criam 2ª instância.
+- **Maximizar só quando há botão de maximizar** (`WS_MAXIMIZEBOX`): diálogos e apps de tamanho fixo não são esticados.
+- **Política de foreground do Windows:** um processo em segundo plano normalmente não pode trazer janelas à frente. Usamos `AttachThreadInput` com a janela ativa (temporário e sempre desfeito); se for recusado, a janela sobe ao topo alternando `TOPMOST` e `SwitchToThisWindow`, mesmo sem foco. **Não** alteramos `ForegroundLockTimeout` nem enviamos teclas falsas (efeitos colaterais globais). Janelas de apps elevados (UIPI), tela bloqueada e UAC não podem ser ativadas.
+- **Limitação aceita:** o modo de acompanhar "janela nova" pode, raramente, escolher uma janela alheia que surja no mesmo instante. Só vale quando o PID do app não está disponível.
+- Testado com Win32 simulado (`tests/fakewin.py`); o comportamento real precisa do roteiro manual F2.
+
+## 15. Ambientes são do usuário
+Nada é semeado: arquivo ausente, sem a chave ou inválido = lista vazia. Ambientes já gravados (inclusive Estudo/Aula/Descanso de versões antigas) são lidos como estão e podem ser excluídos pelo usuário; o esquema não mudou, então não há migração. IDs de apps continuam validados no servidor (o celular nunca envia alvos).
+
+## 16. Ícones
+`SHGetFileInfo` + lista de imagens *jumbo* do shell (até 256 px), recortada e reduzida a ≤96 px; cai no ícone de 32 px se a lista falhar. Cache em disco (`icons-v2`), invalidado quando o exe é mais novo; uma extração por vez; falhas lembradas por 10 min; pré-aquecimento em segundo plano ao iniciar. O painel baixa até 4 ícones em paralelo, com cache HTTP de 1 dia, e usa um **glifo genérico** (por tipo de alvo: web, pasta, configurações, música…) enquanto não há ícone real. Nenhum serviço externo.
+
+## 17. Tela cheia e Wake Lock no celular
+Fullscreen API exige gesto do usuário (o botão) e não existe no iPhone: sem ela o **modo painel compacto** funciona igual e o usuário é avisado. **Wake Lock só existe em contexto seguro (HTTPS/localhost)** e o painel roda em `http://` na rede local, então na prática ficará **indisponível** nesse uso; a opção aparece desabilitada com a explicação. Alternativas fora do escopo (decisão do dono): HTTPS local com certificado confiável, a *flag* `unsafely-treat-insecure-origin-as-secure` do Chrome, ou o tempo de tela do Android. Quando disponível, é liberado ao sair do modo e pedido de novo ao voltar à aba.
+
+## 18. Hora do notebook sem requisições extras
+`/api/status` (já consultado) devolve a hora local ISO com fuso; o painel calcula a diferença para o relógio do celular e mostra `HH:mm` no fuso do notebook, redesenhando só a cada virada de minuto. Variações menores que 2 s não trocam a referência (o minuto não pisca).

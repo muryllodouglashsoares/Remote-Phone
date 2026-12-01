@@ -27,7 +27,8 @@ na mesa, usando o notebook como único servidor.
 | Área | O que faz |
 |------|-----------|
 | **Controle** | Volume, mudo, brilho (só se o hardware permitir), play/pause, faixa anterior/próxima e **faixa atual** (título, artista, app) via sessão de mídia do Windows — sem Spotify Web API, sem login |
-| **Apps** | Abre apps com um toque; adiciona (pelo catálogo de apps instalados), renomeia, reordena e remove pelo painel, com **ícones reais** dos executáveis; **Ambientes** (Estudo, Aula, Descanso) abrem vários apps de uma vez sem duplicar processos |
+| **Apps** | **Matriz** com todos os apps de uma vez (um toque abre o app **maximizado e em primeiro plano** no notebook, ou ativa a janela que já existe); **ícones reais** dos executáveis, com glifo genérico quando não há; adiciona (catálogo), renomeia, reordena e remove pelo painel. **Ambientes** são seus (nenhum vem pronto): crie, edite, exclua e execute grupos de apps, discretos logo abaixo da matriz, sem duplicar processos |
+| **Celular como painel** | Botão de **tela cheia** (modo painel compacto, com *safe areas*, retrato e paisagem) e opção de **manter a tela ligada** (Wake Lock, só onde o navegador permite). A **hora do notebook** aparece ao lado do nome na tela Controle |
 | **Mesa** | Relógio, estado e bateria do notebook, **Pomodoro** (foco/pausa, presets, aviso sonoro/vibração) — roda inteiro no celular |
 | **Sistema** | Bloquear, suspender, capturar tela (a imagem só passa pelo seu Wi-Fi); desligar/reiniciar exigem confirmação **validada no servidor** e têm 10 s para cancelar |
 | **Slides** | Dois botões enormes (anterior/próximo) para apresentações |
@@ -75,7 +76,8 @@ flowchart LR
 | `agent/api.py` | Rotas autenticadas (`/api`); toda rota exige token, exceto `/api/ping` |
 | `agent/local.py` | Pareamento e gestão (`/local`), **somente no próprio notebook** |
 | `agent/security.py` | Rede local, token em tempo constante, dispositivos, confirmações de uso único |
-| `agent/config.py` | `config.json`: porta, token, apps, ambientes (em `%APPDATA%\PhoneRemote`) |
+| `agent/config.py` | `config.json`: porta, token, apps, ambientes do usuário (em `%APPDATA%\PhoneRemote`) |
+| `agent/services/windows.py` | Janelas do Windows: iniciar (ShellExecuteEx), localizar, maximizar e trazer à frente |
 | `agent/services/` | Uma classe por integração com o Windows (substituíveis em testes) |
 | `agent/mdns.py`, `pairing.py` | `notebook.local`, QR Code, endereços |
 | `agent/tray.py`, `autostart.py`, `singleton.py`, `log.py`, `server.py` | Aplicativo de bandeja |

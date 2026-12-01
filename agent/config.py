@@ -1,4 +1,4 @@
-"""Configuração persistente (config.json): porta, token e lista fixa de apps."""
+"""Configuração persistente (config.json): porta, token, lista fixa de apps e ambientes do usuário."""
 import json
 import logging
 import re
@@ -24,12 +24,7 @@ DEFAULT_APPS = [
 ]
 
 
-# Ambientes iniciais: nome -> nomes (de DEFAULT_APPS) abertos ao ativar. Editáveis pelo painel.
-DEFAULT_ENVIRONMENTS = [
-    ("estudo", "Estudo", ["Navegador", "Calculadora"]),
-    ("aula", "Aula", ["Navegador", "Explorador"]),
-    ("descanso", "Descanso", ["Spotify"]),
-]
+MAX_ENVIRONMENTS = 30  # ambientes são criados pelo usuário; o limite só evita crescimento sem fim
 
 
 def new_id() -> str:
@@ -76,11 +71,11 @@ class Config:
 
     @staticmethod
     def _clean_environments(raw, apps: list[dict]) -> list[dict]:
+        """Ambientes são sempre do usuário: sem configuração salva (ou formato inválido) a lista começa vazia.
+        Ambientes já salvos (inclusive os que versões antigas criaram sozinhas) são preservados."""
+        if not isinstance(raw, list):
+            return []
         ids = {a["id"] for a in apps}
-        if not isinstance(raw, list):  # primeira execução (ou config antiga): cria os ambientes iniciais
-            by_name = {a["name"]: a["id"] for a in apps}
-            return [{"id": eid, "name": name, "apps": [by_name[n] for n in names if n in by_name]}
-                    for eid, name, names in DEFAULT_ENVIRONMENTS]
         envs, seen = [], set()
         for e in raw:
             if not (isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] not in seen
@@ -134,20 +129,43 @@ class Config:
             self._data["apps"] = [by_id[i] for i in ids]
             self.save()
 
+    def _check_app_ids(self, app_ids: list[str]) -> list[str]:
+        known = [a["id"] for a in self._data["apps"]]  # a ordem da lista de apps define a ordem de abertura
+        if len(set(app_ids)) != len(app_ids) or not set(app_ids) <= set(known):
+            raise ValueError("Lista de apps inválida.")
+        return sorted(app_ids, key=known.index)
+
+    def add_environment(self, name: str, app_ids: list[str] | None = None) -> str:
+        """Cria um ambiente (nome + apps JÁ cadastrados). Devolve o id."""
+        with self._lock:
+            if len(self._data["environments"]) >= MAX_ENVIRONMENTS:
+                raise ValueError("Limite de ambientes atingido.")
+            env = {"id": new_id(), "name": self._clean_name(name), "apps": self._check_app_ids(app_ids or [])}
+            self._data["environments"].append(env)
+            self.save()
+            return env["id"]
+
+    def remove_environment(self, env_id: str) -> bool:
+        with self._lock:
+            before = len(self._data["environments"])
+            self._data["environments"] = [e for e in self._data["environments"] if e["id"] != env_id]
+            changed = len(self._data["environments"]) != before
+            if changed:
+                self.save()
+            return changed
+
     def set_environment(self, env_id: str, name: str | None = None, app_ids: list[str] | None = None) -> bool:
         """Renomeia e/ou define os apps do ambiente (somente ids de apps existentes)."""
         with self._lock:
             env = next((e for e in self._data["environments"] if e["id"] == env_id), None)
             if env is None:
                 return False
-            if app_ids is not None:
-                known = {a["id"] for a in self._data["apps"]}
-                if len(set(app_ids)) != len(app_ids) or not set(app_ids) <= known:
-                    raise ValueError("Lista de apps inválida.")
-                order = [a["id"] for a in self._data["apps"]]  # abre na ordem da lista de apps
-                env["apps"] = sorted(app_ids, key=order.index)
-            if name is not None:
-                env["name"] = self._clean_name(name)
+            new_apps = self._check_app_ids(app_ids) if app_ids is not None else None
+            new_name = self._clean_name(name) if name is not None else None  # valida tudo antes de alterar
+            if new_apps is not None:
+                env["apps"] = new_apps
+            if new_name is not None:
+                env["name"] = new_name
             self.save()
             return True
 

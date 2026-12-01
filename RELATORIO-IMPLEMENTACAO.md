@@ -1,5 +1,10 @@
 # Relatório de implementação — Phone Remote v1.0 (preparada)
 
+> **Atualização (melhorias de launcher/UX):** os números abaixo são da v1.0 original. Hoje: `pytest` 266 ✅ · `node --test` 43 ✅ ·
+> E2E (`tools/e2e_panel.py`, `tools/e2e_features.py`) 0 falhas. Novos itens que dependem de Windows real/Android físico estão em
+> `docs/VALIDACAO-MANUAL.md` (seção F2) e as decisões em `docs/DECISOES-ARQUITETURAIS.md` (14–18).
+
+
 > Este é o seu guia: o que foi feito, como está testado e **o que só você pode validar**.
 > Regra deste relatório: nada é marcado como testado fisicamente sem ter sido. O ambiente em que o código
 > foi escrito **não tem Windows, Android físico, roteador, Inno Setup nem PyInstaller para Windows**.

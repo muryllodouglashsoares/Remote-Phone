@@ -53,19 +53,37 @@ brilho (monitor externo/desktop), bateria (desktop), faixa atual (sem player abe
 |---|---|---|---|
 | 1 | Retrato e paisagem, com as 3 áreas | Sem rolagem na área Controle; navegação inferior/lateral | ☐ |
 | 2 | Apps → Editar: adicionar do catálogo, renomear, reordenar, remover (2 toques) | Persiste após recarregar | ☐ |
-| 3 | Ícones | Aparecem ícones reais; apps sem ícone mostram a letra | ☐ |
+| 3 | Ícones | Aparecem ícones reais nítidos; apps sem ícone mostram um glifo genérico (traço, borda tracejada), nunca uma letra | ☐ |
 | 4 | Toques em dispositivo pequeno | Botões confortáveis (≥ 44 px), sliders sem travar | ☐ |
 
 ## F. Funcionalidades do dia a dia (Etapa 6)
 | # | Passo | Esperado | OK? |
 |---|---|---|---|
 | 1 | Tocar algo no Spotify/YouTube | Cartão mostra título, artista e app; vazio amigável sem player | ☐ |
-| 2 | Ambientes (Estudo/Aula/Descanso) | Abrem os apps configurados; os já abertos são pulados | ☐ |
-| 3 | Editar apps de um ambiente | Persiste | ☐ |
+| 2 | Ambientes: criar um, executar | Abrem os apps escolhidos; os já abertos **não** são reabertos, mas a janela vem para a frente | ☐ |
+| 3 | Editar nome/apps e excluir (2 toques) um ambiente | Persiste após recarregar; instalação nova começa sem nenhum ambiente | ☐ |
 | 4 | Bloquear / Suspender / Capturar tela | Funcionam; captura aparece no painel e pode ser salva | ☐ |
 | 5 | Desligar/Reiniciar | Pede confirmação, contagem de 10 s, **Cancelar** funciona (teste o cancelamento!) | ☐ |
 | 6 | Slides (PowerPoint em apresentação) | Anterior/Próximo funcionam | ☐ |
 | 7 | Mesa: relógio, bateria, Pomodoro (iniciar, pausar, pular, presets) | Corretos; aviso ao fim; sobrevive a recarregar | ☐ |
+
+## F2. Melhorias de launcher e celular (exigem Windows real e Android físico)
+| # | Passo | Esperado | OK? |
+|---|---|---|---|
+| 1 | Tocar em um app fechado (Bloco de Notas, navegador) com outra janela em foco | Abre **maximizado e na frente**, com foco | ☐ |
+| 2 | Tocar num app lento (ex.: Word, Steam) | Painel responde na hora; a janela sobe e maximiza quando aparece (sem esperar tempo fixo) | ☐ |
+| 3 | Tocar em app já aberto: minimizado e atrás de outras janelas | Janela existente é restaurada, maximizada e ativada; **nenhuma 2ª instância** | ☐ |
+| 4 | Tocar em app na bandeja (Spotify/Discord fechados para a bandeja) | A janela volta a aparecer | ☐ |
+| 5 | Calculadora, Configurações, pasta, URL, atalho `.lnk` | Abrem e ficam na frente (a calculadora não é esticada) | ☐ |
+| 6 | Foco recusado pelo Windows (jogo em tela cheia, app como administrador, tela bloqueada) | A janela sobe sem foco ou não é ativada; nada trava (veja o log) | ☐ |
+| 7 | Dois toques rápidos no mesmo app | Só uma instância | ☐ |
+| 8 | Aba Apps com muitos apps (30+) | Todos visíveis, rolagem fluida, ícones chegam sem travar o painel | ☐ |
+| 9 | Ícones: exe, `.lnk`, Spotify (`spotify:`), Configurações, pasta | Ícone real nítido quando existe; glifo genérico quando não | ☐ |
+| 10 | Tela cheia no Chrome/Firefox/Samsung Internet (Android) em retrato e paisagem, com notch/navegação por gestos | Sem barras do navegador; nada cortado; **voltar** sai do modo | ☐ |
+| 11 | Navegador sem tela cheia (iPhone/Safari, WebView) | Modo painel compacto e aviso, sem quebrar | ☐ |
+| 12 | Sistema → "Manter a tela ligada" em `http://IP:8765` | Aparece **desabilitado com explicação** (Wake Lock exige HTTPS/localhost) | ☐ |
+| 13 | Idem em contexto seguro (HTTPS, ou Chrome com `unsafely-treat-insecure-origin-as-secure` para o endereço) | Com o modo ativo a tela não apaga; ao sair, volta ao normal | ☐ |
+| 14 | Hora ao lado do nome | Igual à do notebook (teste com fuso/hora do celular diferentes), muda sozinha | ☐ |
 
 ## G. Segurança (rápido)
 | # | Passo | Esperado | OK? |
