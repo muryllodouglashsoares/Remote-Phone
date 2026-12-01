@@ -84,3 +84,12 @@ def test_media_actions(client, services, action):
 def test_media_invalid_actions(client, services, body):
     assert client.post("/api/media", json=body).status_code == 422
     assert services.media.pressed == []
+
+
+def test_status_carries_notebook_local_time_with_offset(client):
+    """O painel exibe a hora do notebook sem consultar nada além do /status que já faz."""
+    import re
+    from datetime import datetime
+    t = client.get("/api/status").json()["time"]
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", t)
+    assert abs((datetime.fromisoformat(t) - datetime.now().astimezone()).total_seconds()) < 5

@@ -63,21 +63,33 @@ class FakeLauncher:
     def __init__(self, fail=False):
         self.opened, self.fail = [], fail
         self.running: set[str] = set()
+        self.windows: set[str] = set()   # alvos que estão abertos COM janela (focus os encontra)
+        self.focused: list[str] = []
         self.fail_targets: set[str] = set()
 
     def is_running(self, target):
         return target in self.running
 
+    def focus(self, target):
+        if target in self.windows:
+            self.focused.append(target)
+            return True
+        return False
+
     def catalog(self):
         return [dict(c) for c in self.CATALOG]
 
     def icon_png(self, target):
-        return PNG if target == "explorer.exe" else None
+        return PNG if target in ("explorer.exe", "C:\\Windows\\notepad.exe") else None
 
     def open(self, target):
         if self.fail or target in self.fail_targets:
             raise Unavailable("Não foi possível abrir este app.")
+        if target in self.windows:
+            self.focused.append(target)
+            return "activated"
         self.opened.append(target)
+        return "launched"
 
 
 class FakeSystem:

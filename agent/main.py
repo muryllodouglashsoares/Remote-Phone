@@ -96,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     mdns.start()
+    services.launcher.warm_icons([app["target"] for app in config.apps])  # ícones prontos no 1º acesso
     try:
         if args.console:
             print(f"\nPhone Remote ativo na porta {config.port}.\n"

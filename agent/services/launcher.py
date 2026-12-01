@@ -1,15 +1,17 @@
-"""Abertura de aplicativos da lista fixa e catálogo de apps instalados (para o painel escolher)."""
+"""Abertura de aplicativos (maximizados e em primeiro plano), catálogo de apps instalados e ícones."""
 import hashlib
 import logging
 import os
 import shutil
 import sys
+import threading
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import psutil
 
 from agent.errors import Unavailable
+from agent.services import windows
 
 log = logging.getLogger("phone_remote.launcher")
 
@@ -25,6 +27,36 @@ BUILTIN = [
 _SKIP_WORDS = ("uninstall", "desinstal", "readme", "léame", "ajuda", "help", "license", "licença")
 CATALOG_TTL = 60.0
 ALWAYS_NEW = {"explorer.exe"}  # sempre em execução: abrir de novo cria uma janela nova, o que se quer
+START_GUARD = 4.0       # s: um segundo toque no mesmo app, enquanto ele ainda abre, não cria outra instância
+WATCH_TIMEOUT = 20.0    # s: quanto tempo esperar a janela de um app lento antes de desistir
+NO_ICON_RETRY = 600.0   # s: depois de uma falha, só tenta extrair o ícone de novo após este tempo
+ICON_DIR = "icons-v2"   # v2: ícones de até 96 px (a pasta antiga "icons" tinha 32 px e é ignorada)
+
+# Glifo genérico (id do sprite static/icons.svg) para quando não há ícone real a extrair.
+_KIND_BY_EXE = {"explorer.exe": "folder", "calc.exe": "calculator", "notepad.exe": "file-text",
+                "taskmgr.exe": "activity", "cmd.exe": "terminal", "powershell.exe": "terminal",
+                "pwsh.exe": "terminal", "wt.exe": "terminal", "control.exe": "settings",
+                "msconfig.exe": "settings", "regedit.exe": "settings"}
+_KIND_BY_SCHEME = {"spotify": "music", "mailto": "mail", "ms-settings": "settings"}
+
+
+def app_kind(target: str) -> str:
+    """Glifo genérico apropriado ao alvo, sem expor o caminho. Usado enquanto/quando não há ícone real."""
+    low = target.strip().lower()
+    if low.startswith(("http://", "https://")):
+        return "globe"
+    scheme, sep, rest = low.partition(":")
+    if sep and len(scheme) > 1 and "\\" not in low and "/" not in scheme:  # protocolo: spotify:, ms-settings:
+        return _KIND_BY_SCHEME.get(scheme, "app-window")
+    name = PureWindowsPath(low).name
+    if name in _KIND_BY_EXE:
+        return _KIND_BY_EXE[name]
+    try:
+        if low and not name.endswith((".exe", ".lnk")) and Path(target).is_dir():
+            return "folder"
+    except OSError:
+        pass
+    return "app-window"
 
 
 def catalog_key(target: str) -> str:
@@ -32,53 +64,172 @@ def catalog_key(target: str) -> str:
 
 
 class Launcher:
-    def __init__(self, cache_dir: Path | None = None):
-        self.cache_dir = Path(cache_dir) / "icons" if cache_dir else None
+    def __init__(self, cache_dir: Path | None = None, manager=None, shell=None):
+        self.cache_dir = Path(cache_dir) / ICON_DIR if cache_dir else None
         self._catalog: list[dict] = []
         self._catalog_at = -1e9
-        self._no_icon: set[str] = set()
+        self._no_icon: dict[str, float] = {}
+        self._icon_lock = threading.Lock()
+        self._lock = threading.Lock()
+        self._started: dict[str, float] = {}
+        self._lnk_cache: dict[str, tuple[float, tuple[str, str]]] = {}
+        # Pontos de injeção (testes): janelas, início do processo, relógio e thread de acompanhamento.
+        self._wm = manager if manager is not None else windows.default_manager()
+        self._shell = shell or self._shell_windows
+        self._extract = self._windows_extract if sys.platform == "win32" else None
+        self._now, self._sleep = time.monotonic, time.sleep
+        self._spawn = lambda fn: threading.Thread(target=fn, name="launcher-watch", daemon=True).start()
 
     # ---------- abrir ----------
-    def open(self, target: str) -> None:
+    @staticmethod
+    def _shell_windows(target: str) -> int | None:
         if sys.platform != "win32":
             raise Unavailable("Abrir aplicativos só é possível no Windows.")
         try:
-            os.startfile(target)  # noqa: S606 - alvo vem da lista fixa, nunca do celular
+            return windows.shell_start(target)
         except OSError as exc:
             log.warning("Falha ao abrir um app configurado: %s", exc)  # detalhes só no log
             raise Unavailable("Não foi possível abrir este app.") from exc
 
-    # ---------- já está aberto? (ambientes evitam processos duplicados) ----------
-    def is_running(self, target: str) -> bool:
-        exe = self._exe_name(target)
-        if not exe or exe in ALWAYS_NEW:
-            return False
+    def open(self, target: str) -> str:
+        """Abre o alvo (da lista fixa, nunca vindo do celular) maximizado e em primeiro plano.
+        Se o app já tem janela, ativa a existente em vez de criar outra instância. Não bloqueia esperando
+        apps lentos: a janela é localizada em segundo plano. Devolve "activated" ou "launched"."""
+        if self.focus(target):
+            return "activated"
+        key = catalog_key(target)
+        with self._lock:
+            now = self._now()
+            if now - self._started.get(key, -1e9) < START_GUARD:
+                return "launched"  # toque repetido enquanto o app ainda abre
+            self._started[key] = now
+        before = set(self._wm.app_windows()) if self._wm else set()
+        fg0 = self._wm.foreground() if self._wm else 0
         try:
-            return any((p.info["name"] or "").lower() == exe for p in psutil.process_iter(["name"]))
+            pid = self._shell(target)
         except Exception:
-            return False
+            with self._lock:
+                self._started.pop(key, None)  # falhou: o próximo toque pode tentar de novo
+            raise
+        if self._wm:
+            self._spawn(lambda: self._bring_up(pid, before, fg0))
+        return "launched"
 
-    def _exe_name(self, target: str) -> str | None:
-        low = target.lower()
-        if low.endswith(".lnk"):
-            low = (self._lnk_target(target) or "").lower()
-        return Path(low).name if low.endswith(".exe") else None
+    def focus(self, target: str) -> bool:
+        """Se o app já tem janela aberta, restaura/maximiza e traz para a frente. True se havia janela."""
+        if self._wm is None:
+            return False
+        exe, has_args = self._exe_info(target)
+        if not exe or exe in ALWAYS_NEW or has_args:  # atalho com argumentos = outra coisa (ex.: perfil)
+            return False
+        pids = self._pids_named(exe)
+        wins = self._wm.windows_of(pids) if pids else []
+        if not wins:
+            return False  # aberto sem janela (bandeja/segundo plano): quem chama inicia o app normalmente
+        try:
+            if not self._wm.activate(wins[0]):
+                log.info("O Windows não permitiu dar foco à janela; ela foi levada para a frente.")
+        except Exception:
+            log.exception("Falha ao ativar a janela de um app aberto.")
+        return True
+
+    # ---------- acompanhar a janela de um app que está abrindo ----------
+    def _bring_up(self, pid: int | None, before: set[int], fg0: int) -> None:
+        try:
+            hwnd = self._wait_window(pid, before, fg0)
+            if hwnd is None:
+                log.info("A janela do app não apareceu em %.0f s; nada foi ativado.", WATCH_TIMEOUT)
+            elif not self._wm.activate(hwnd):
+                log.info("O Windows não permitiu dar foco à janela; ela foi levada para a frente.")
+        except Exception:
+            log.exception("Falha ao ativar a janela de um app recém-aberto.")
+
+    def _wait_window(self, pid: int | None, before: set[int], fg0: int) -> int | None:
+        """Espera (com intervalos crescentes, até WATCH_TIMEOUT) a janela do app e devolve seu hwnd."""
+        deadline, delay = self._now() + WATCH_TIMEOUT, 0.1
+        while True:
+            alive = pid is not None and psutil.pid_exists(pid)
+            final = self._now() >= deadline
+            owned = ({pid} | self._descendants(pid)) if alive else set()
+            hwnd = self._pick_window(owned, before, fg0, allow_new=final or not alive)
+            if hwnd or final:
+                return hwnd
+            self._sleep(delay)
+            delay = min(delay * 1.6, 0.5)
+
+    def _pick_window(self, owned: set[int], before: set[int], fg0: int, allow_new: bool) -> int | None:
+        wm = self._wm
+        wins = wm.app_windows()  # da mais acima para a mais abaixo
+        for hwnd in wins:
+            if owned and wm.pid_of(hwnd) in owned:
+                return hwnd
+        if allow_new:  # o processo já saiu (UWP, repasse a instância existente): janela nova ou em foco
+            for hwnd in wins:
+                if hwnd not in before:
+                    return hwnd
+            fg = wm.foreground()
+            if fg and fg != fg0 and fg in wins:
+                return fg
+        return None
 
     @staticmethod
-    def _lnk_target(path: str) -> str | None:
+    def _descendants(pid: int) -> set[int]:
+        try:
+            return {c.pid for c in psutil.Process(pid).children(recursive=True)}
+        except Exception:
+            return set()
+
+    @staticmethod
+    def _pids_named(exe: str) -> set[int]:
+        try:
+            return {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == exe}
+        except Exception:
+            return set()
+
+    # ---------- já está aberto? (ambientes evitam processos duplicados) ----------
+    def is_running(self, target: str) -> bool:
+        exe = self._exe_info(target)[0]
+        if not exe or exe in ALWAYS_NEW:
+            return False
+        return bool(self._pids_named(exe))
+
+    def _exe_info(self, target: str) -> tuple[str | None, bool]:
+        """(nome do .exe, tem argumentos?) de .exe/.lnk; (None, False) para pastas, URLs e protocolos."""
+        low = target.lower()
+        args = ""
+        if low.endswith(".lnk"):
+            low, args = (t.lower() for t in self._lnk_info(target))
+        return (PureWindowsPath(low).name if low.endswith(".exe") else None), bool(args.strip())
+
+    def _lnk_info(self, path: str) -> tuple[str, str]:
+        """(destino, argumentos) de um atalho .lnk, com cache invalidado pela data do arquivo."""
+        try:
+            mtime = Path(path).stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        hit = self._lnk_cache.get(path)
+        if hit and hit[0] == mtime:
+            return hit[1]
+        info = self._read_lnk(path)
+        self._lnk_cache[path] = (mtime, info)
+        return info
+
+    @staticmethod
+    def _read_lnk(path: str) -> tuple[str, str]:
         if sys.platform != "win32":
-            return None
+            return "", ""
         try:
             import comtypes
             import comtypes.client
             comtypes.CoInitialize()
             try:
-                return comtypes.client.CreateObject("WScript.Shell").CreateShortCut(path).TargetPath
+                link = comtypes.client.CreateObject("WScript.Shell").CreateShortCut(path)
+                return link.TargetPath or "", link.Arguments or ""
             finally:
                 comtypes.CoUninitialize()
         except Exception as exc:
             log.info("Não foi possível resolver um atalho: %s", exc)
-            return None
+            return "", ""
 
     # ---------- catálogo ----------
     def catalog(self) -> list[dict]:
@@ -109,27 +260,66 @@ class Launcher:
 
     # ---------- ícones ----------
     def icon_png(self, target: str) -> bytes | None:
+        """PNG do ícone real do alvo (cache em disco quando possível); None se não houver ícone extraível."""
         key = catalog_key(target)
         cached = self.cache_dir / f"{key}.png" if self.cache_dir else None
-        if cached and cached.is_file():
+        data = self._read_cache(cached, target)
+        if data is not None:
+            return data
+        if self._extract is None or self._icon_failed(key):
+            return None
+        with self._icon_lock:  # uma extração por vez: evita GDI em paralelo e trabalho repetido
+            data = self._read_cache(cached, target)
+            if data is not None:
+                return data
+            path = self._resolve_path(target)
+            if path:
+                try:
+                    data = self._extract(path)
+                except Exception as exc:
+                    log.info("Sem ícone para um app: %s", exc)
+            if data is None:
+                self._no_icon[key] = self._now()
+                return None
+            self._no_icon.pop(key, None)
+            if cached:
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                tmp = cached.with_suffix(".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(cached)
+            return data
+
+    @staticmethod
+    def _windows_extract(path: str) -> bytes | None:
+        from agent.services.icons import icon_png
+        return icon_png(path)
+
+    def _icon_failed(self, key: str) -> bool:
+        failed_at = self._no_icon.get(key)
+        return failed_at is not None and self._now() - failed_at < NO_ICON_RETRY
+
+    @staticmethod
+    def _read_cache(cached: Path | None, target: str) -> bytes | None:
+        """Ícone em cache, desde que o arquivo do app não seja mais novo que ele (app atualizado)."""
+        if not cached:
+            return None
+        try:
+            stat = cached.stat()
+            if os.path.isabs(target) and Path(target).stat().st_mtime > stat.st_mtime:
+                return None
             return cached.read_bytes()
-        if key in self._no_icon or sys.platform != "win32":
+        except OSError:
             return None
-        path = self._resolve_path(target)
-        data = None
-        if path:
-            from agent.services.icons import icon_png
-            try:
-                data = icon_png(path)
-            except Exception as exc:
-                log.info("Sem ícone para um app: %s", exc)
-        if data is None:
-            self._no_icon.add(key)
-            return None
-        if cached:
-            cached.parent.mkdir(parents=True, exist_ok=True)
-            cached.write_bytes(data)
-        return data
+
+    def warm_icons(self, targets: list[str]) -> None:
+        """Extrai em segundo plano os ícones que faltam, para o painel já os encontrar prontos."""
+        def run():
+            for target in targets:
+                try:
+                    self.icon_png(target)
+                except Exception:
+                    log.exception("Falha ao preparar um ícone.")
+        threading.Thread(target=run, name="icon-warmup", daemon=True).start()
 
     @staticmethod
     def _resolve_path(target: str) -> str | None:

@@ -1,6 +1,7 @@
 """Rotas autenticadas da API (/api). Toda rota exige o token, exceto /api/ping."""
 import logging
 import socket
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -11,6 +12,7 @@ from agent.config import Config
 from agent.errors import Unavailable
 from agent.security import ConfirmationStore, DeviceRegistry, RateLimitedLog, token_matches
 from agent.services import Services
+from agent.services.launcher import app_kind
 
 log = logging.getLogger("phone_remote.api")
 _auth_log = RateLimitedLog()
@@ -44,6 +46,12 @@ class EnvironmentIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, min_length=1, max_length=40)
     apps: list[str] | None = Field(default=None, max_length=200)
+
+
+class EnvironmentCreateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=40)
+    apps: list[str] = Field(default_factory=list, max_length=200)
 
 
 class SlideIn(BaseModel):
@@ -110,6 +118,7 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
             "battery": battery["percent"] if battery else None,
             "charging": battery["charging"] if battery else None,
             "host": socket.gethostname(),
+            "time": datetime.now().astimezone().isoformat(timespec="seconds"),  # hora local do notebook
             "version": __version__,
         }
 
@@ -148,8 +157,14 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
             raise _unavailable(exc) from exc
         return {"ok": True}
 
+    def icon_response(data: bytes | None) -> Response:
+        if data is None:
+            raise HTTPException(status_code=404, detail="Sem ícone.")  # o painel usa o glifo genérico
+        return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
     def app_list():
-        return [{"id": a["id"], "name": a["name"]} for a in config.apps]  # nunca expõe "target"
+        # nunca expõe "target"; "kind" só escolhe o glifo genérico enquanto não há ícone real
+        return [{"id": a["id"], "name": a["name"], "kind": app_kind(a["target"])} for a in config.apps]
 
     # ---------- ações do sistema ----------
     def audit(request: Request, action: str) -> None:
@@ -234,8 +249,15 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
     def apps_catalog():
         """Apps que o notebook sabe abrir (menu Iniciar etc.). O celular escolhe por 'key'."""
         used = {a["target"].lower() for a in config.apps}
-        return [{"key": c["key"], "name": c["name"], "added": c["target"].lower() in used}
-                for c in services.launcher.catalog()]
+        return [{"key": c["key"], "name": c["name"], "added": c["target"].lower() in used,
+                 "kind": app_kind(c["target"])} for c in services.launcher.catalog()]
+
+    @router.get("/apps/catalog/{key}/icon")
+    def catalog_icon(key: str):
+        entry = next((c for c in services.launcher.catalog() if c["key"] == key), None)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Item não encontrado no catálogo.")
+        return icon_response(services.launcher.icon_png(entry["target"]))
 
     @router.post("/apps")
     def add_app(body: AppAddIn):
@@ -277,14 +299,25 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
         target = config.app_target(app_id)
         if target is None:
             raise HTTPException(status_code=404, detail="App não encontrado.")
-        data = services.launcher.icon_png(target)
-        if data is None:
-            raise HTTPException(status_code=404, detail="Sem ícone.")
-        return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+        return icon_response(services.launcher.icon_png(target))
 
     # ---------- ambientes: abrem um conjunto de apps JÁ cadastrados ----------
     @router.get("/environments")
     def list_environments():
+        return config.environments
+
+    @router.post("/environments")
+    def create_environment(body: EnvironmentCreateIn):
+        try:
+            config.add_environment(body.name, body.apps)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return config.environments
+
+    @router.delete("/environments/{env_id}")
+    def delete_environment(env_id: str):
+        if not config.remove_environment(env_id):
+            raise HTTPException(status_code=404, detail="Ambiente não encontrado.")
         return config.environments
 
     @router.put("/environments/{env_id}")
@@ -309,7 +342,11 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
             if app is None or app["target"].lower() in seen:
                 continue
             seen.add(app["target"].lower())
-            if services.launcher.is_running(app["target"]):
+            if services.launcher.is_running(app["target"]):  # nunca abre outra instância: só traz a janela
+                try:
+                    services.launcher.focus(app["target"])
+                except Exception:
+                    log.exception("Falha ao ativar um app já aberto.")
                 skipped.append(app["name"])
                 continue
             try:
@@ -327,9 +364,9 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
         if target is None:
             raise HTTPException(status_code=404, detail="App não encontrado.")
         try:
-            services.launcher.open(target)
+            action = services.launcher.open(target)  # abre maximizado ou ativa a janela já existente
         except Unavailable as exc:
             raise _unavailable(exc, 500) from exc
-        return {"ok": True}
+        return {"ok": True, "action": action or "launched"}
 
     return router

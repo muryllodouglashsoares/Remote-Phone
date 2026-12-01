@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from types import SimpleNamespace as NS
 
 import pytest
@@ -65,6 +66,7 @@ def test_missing_library_marks_unsupported():
     assert run(NowPlaying(missing).get()) == {"supported": False, "available": False}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no Windows o provedor real é suportado")
 def test_default_provider_unsupported_off_windows():
     assert run(NowPlaying().get()) == {"supported": False, "available": False}
 
