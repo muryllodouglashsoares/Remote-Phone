@@ -21,7 +21,8 @@ def config(tmp_path):
 def services():
     launcher = fakes.FakeLauncher()
 
-    # Nada de disco real: sem isso o resultado dependeria do que está instalado na máquina (ex.: Firefox no runner do CI)
+    # Nada de disco real: sem isso o resultado dependeria do que está instalado
+    # na máquina (ex.: Firefox no runner do CI).
     shortcuts = PinnedShortcuts(launcher, exists=lambda path: False)
 
     return Services(
