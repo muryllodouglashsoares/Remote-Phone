@@ -39,8 +39,8 @@ with sync_playwright() as p:
         return pg
 
     # ---- capturas estáticas
-    pg = phone(); pg.screenshot(path=OUT / "controle-retrato.png")
-    pg.click("#tab-apps"); pg.wait_for_selector(".tile"); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "apps-retrato.png")
+    pg = phone(); pg.wait_for_selector("#pinned .tile"); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "controle-retrato.png")
+    pg.click("#tab-apps"); pg.wait_for_selector("#tiles .tile"); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "apps-retrato.png")
     pg.click("#tab-desk"); pg.click("#pomo-toggle"); pg.wait_for_timeout(1200); pg.screenshot(path=OUT / "mesa-retrato.png")
     land = {"width": 780, "height": 360}
     phone(land).screenshot(path=OUT / "controle-paisagem.png")
@@ -53,8 +53,8 @@ with sync_playwright() as p:
     frames.append(to_img(pg.screenshot()))
     pg.click("#mute"); pg.wait_for_timeout(350); frames.append(to_img(pg.screenshot()))
     pg.click("#bri-down"); pg.click("#bri-down"); pg.wait_for_timeout(350); frames.append(to_img(pg.screenshot()))
-    pg.click("#tab-apps"); pg.wait_for_selector(".tile"); pg.wait_for_timeout(500); frames.append(to_img(pg.screenshot()))
-    pg.click("#envs .chip >> nth=0"); pg.wait_for_timeout(400); frames.append(to_img(pg.screenshot()))
+    pg.click("#tab-apps"); pg.wait_for_selector("#tiles .tile"); pg.wait_for_timeout(500); frames.append(to_img(pg.screenshot()))
+    pg.fill("#apps-search", "cam"); pg.wait_for_timeout(400); frames.append(to_img(pg.screenshot()))
     pg.click("#tab-desk"); pg.wait_for_timeout(500); frames.append(to_img(pg.screenshot()))
     gif(frames, "demo-controles.gif", scale=0.55)
 

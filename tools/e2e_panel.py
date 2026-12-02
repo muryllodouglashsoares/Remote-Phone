@@ -4,8 +4,12 @@ Uso: python tools/dev_server.py 8799 > /tmp/dev.out &  ;  python tools/e2e_panel
 Requer: pip install playwright (e um Chromium instalado). Não faz parte da CI.
 """
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tools.dev_server import DEMO_APPS  # noqa: E402
 
 url = open(sys.argv[1]).read().strip().splitlines()[0]
 base = url.split("#")[0]
@@ -33,24 +37,16 @@ with sync_playwright() as p:
     pg.click("#mute"); pg.wait_for_timeout(300)
     check("mudo alterna", pg.get_attribute("#mute", "aria-pressed") == "true")
 
-    pg.click("#tab-apps"); pg.wait_for_selector(".tile")
-    check("5 apps listados", pg.locator(".tile").count() == 5)
-    pg.click("#edit-toggle")
-    pg.click("#rows li:nth-child(1) .down"); pg.wait_for_timeout(300)
-    check("reordenar", pg.input_value("#rows li:nth-child(2) input") == "Spotify")
-    pg.fill("#rows li:nth-child(1) input", "Web"); pg.press("#rows li:nth-child(1) input", "Enter")
-    pg.click("#rows li:nth-child(3) input"); pg.wait_for_timeout(300)
-    pg.click("#rows li:nth-child(1) .del"); check("1º toque pede confirmação", pg.locator(".del.confirm").count() == 1)
-    pg.click("#rows li:nth-child(1) .del"); pg.wait_for_timeout(300)
-    check("remover", pg.locator("#rows li").count() == 4)
-    pg.click("#add-app"); pg.wait_for_selector("#sheet-list li .nm")
-    pg.fill("#sheet-search", "bloco"); pg.click("#sheet-list li"); pg.wait_for_timeout(400)
-    check("adicionar do catálogo", pg.locator("#rows li").count() == 5)
-    pg.click("#edit-toggle"); pg.click(".tile >> nth=0"); pg.wait_for_timeout(200)
+    pg.click("#tab-apps"); pg.wait_for_selector("#tiles .tile")
+    total = pg.locator("#tiles .tile").count()
+    check("todos os apps do notebook listados de uma vez", total == len(DEMO_APPS))
+    pg.fill("#apps-search", "bloco"); pg.wait_for_timeout(200)
+    check("busca filtra a lista", pg.locator("#tiles .tile").count() == 1)
+    pg.fill("#apps-search", ""); pg.click("#tiles .tile >> nth=0"); pg.wait_for_timeout(200)
 
     pg.reload(); pg.wait_for_selector("#dot.on")
     check("última área é restaurada", pg.get_attribute("#tab-apps", "aria-selected") == "true")
-    check("mudanças persistem após recarregar", pg.locator(".tile").count() == 5)
+    check("lista completa após recarregar", pg.locator("#tiles .tile").count() == total)
 
     pg2 = b.new_context().new_page()
     pg2.goto(base)

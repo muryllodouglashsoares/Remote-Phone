@@ -26,9 +26,11 @@ O middleware recusa IPs que não sejam privados/loopback/link-local. Defesa em p
 (somente perfil Privado). **Consequência:** acesso fora de casa/faculdade exigiria outro modelo (fora do escopo).
 
 ## 6. Lista controlada de aplicativos
-O celular envia ids, nunca caminhos. Para "adicionar app" pelo painel sem aceitar caminhos, o notebook calcula um
-**catálogo** (Menu Iniciar + ferramentas básicas) e o celular escolhe por chave. Campos extras são rejeitados (`extra="forbid"`).
-**Consequência:** apps da Microsoft Store (UWP) não aparecem no catálogo; podem ser adicionados editando o `config.json` no notebook.
+O celular envia ids, nunca caminhos. O notebook calcula o **catálogo** (Menu Iniciar + ferramentas básicas + extras do
+`config.json`) e o painel lista tudo de uma vez; abrir é `POST /api/apps/{id}/launch`, com o alvo resolvido no servidor.
+Os **atalhos fixos** da aba Controle (VS Code, GitHub, Firefox, Git Bash, Figma, Spotify) seguem a mesma regra: o servidor
+procura a instalação, depois o menu Iniciar, depois o site/protocolo (`agent/services/shortcuts.py`).
+**Consequência:** apps da Microsoft Store (UWP) sem atalho no Menu Iniciar não aparecem; entram como extras no `config.json`.
 
 ## 7. Confirmação de ações destrutivas no servidor
 Desligar/reiniciar exigem um código de uso único, vinculado à ação e válido por 15 s, emitido por um endpoint separado.
@@ -71,8 +73,10 @@ e foi o que viabilizou 160+ testes. O custo: o comportamento real das classes `W
 - **Limitação aceita:** o modo de acompanhar "janela nova" pode, raramente, escolher uma janela alheia que surja no mesmo instante. Só vale quando o PID do app não está disponível.
 - Testado com Win32 simulado (`tests/fakewin.py`); o comportamento real precisa do roteiro manual F2.
 
-## 15. Ambientes são do usuário
-Nada é semeado: arquivo ausente, sem a chave ou inválido = lista vazia. Ambientes já gravados (inclusive Estudo/Aula/Descanso de versões antigas) são lidos como estão e podem ser excluídos pelo usuário; o esquema não mudou, então não há migração. IDs de apps continuam validados no servidor (o celular nunca envia alvos).
+## 15. Sem ambientes e sem cadastro manual de apps
+O recurso de ambientes foi removido, e a lista de apps deixou de ser um cadastro: a aba Apps mostra o catálogo inteiro
+com busca. Uma única fonte de verdade (o que está instalado) elimina adicionar/renomear/reordenar/remover e a
+sincronização entre lista e ambientes. A chave `environments` de `config.json` antigos é descartada ao salvar.
 
 ## 16. Ícones
 `SHGetFileInfo` + lista de imagens *jumbo* do shell (até 256 px), recortada e reduzida a ≤96 px; cai no ícone de 32 px se a lista falhar. Cache em disco (`icons-v2`), invalidado quando o exe é mais novo; uma extração por vez; falhas lembradas por 10 min; pré-aquecimento em segundo plano ao iniciar. O painel baixa até 4 ícones em paralelo, com cache HTTP de 1 dia, e usa um **glifo genérico** (por tipo de alvo: web, pasta, configurações, música…) enquanto não há ícone real. Nenhum serviço externo.

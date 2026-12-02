@@ -18,18 +18,12 @@ def message_box(title: str, text: str, yes_no: bool = False, error: bool = False
 
 
 def make_icon(size: int = 64):
-    """Mesmo desenho de static/icon.svg: fundo preto, anel e ponto vermelhos."""
-    from PIL import Image, ImageDraw
-    scale = 4
-    s = size * scale
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.23), fill=(10, 10, 11, 255))
-    c, r, w = s / 2, s * 0.27, s * 0.063
-    d.ellipse([c - r, c - r, c + r, c + r], outline=(240, 50, 60, 255), width=int(w))
-    r2 = s * 0.083
-    d.ellipse([c - r2, c - r2, c + r2, c + r2], fill=(240, 50, 60, 255))
-    return img.resize((size, size), Image.LANCZOS)
+    """Logo do Phone Remote (a mesma do painel e do instalador), em `size` px."""
+    from PIL import Image
+
+    from agent.paths import static_dir
+    with Image.open(static_dir() / "icon-256.png") as logo:
+        return logo.convert("RGBA").resize((size, size), Image.LANCZOS)
 
 
 class TrayApp:

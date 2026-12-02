@@ -3,7 +3,7 @@
 ![CI](../../actions/workflows/ci.yml/badge.svg)
 
 Transforme um celular Android antigo numa **micro Alexa de mesa** para o seu notebook Windows: volume,
-brilho, música, aplicativos, ambientes de trabalho, slides e um relógio/Pomodoro — tudo por Wi-Fi local,
+brilho, música (com a capa do álbum), atalhos fixos, aplicativos, slides e um relógio/Pomodoro — tudo por Wi-Fi local,
 sem instalar nada no celular (o painel é uma página web) e sem nuvem.
 
 > **Status:** todas as etapas do roadmap foram implementadas e testadas com `pytest`/`node --test`.
@@ -26,8 +26,8 @@ na mesa, usando o notebook como único servidor.
 
 | Área | O que faz |
 |------|-----------|
-| **Controle** | Volume, mudo, brilho (só se o hardware permitir), play/pause, faixa anterior/próxima e **faixa atual** (título, artista, app) via sessão de mídia do Windows — sem Spotify Web API, sem login |
-| **Apps** | **Matriz** com todos os apps de uma vez (um toque abre o app **maximizado e em primeiro plano** no notebook, ou ativa a janela que já existe); **ícones reais** dos executáveis, com glifo genérico quando não há; adiciona (catálogo), renomeia, reordena e remove pelo painel. **Ambientes** são seus (nenhum vem pronto): crie, edite, exclua e execute grupos de apps, discretos logo abaixo da matriz, sem duplicar processos |
+| **Controle** | Volume, mudo, brilho (só se o hardware permitir), play/pause, faixa anterior/próxima e **faixa atual** (**capa do álbum**, título, artista, app) via sessão de mídia do Windows — sem Spotify Web API, sem login. No fim da tela, **atalhos fixos** centralizados: VS Code, GitHub, Firefox, Git Bash, Figma e Spotify (o notebook acha cada um; se não estiver instalado, o painel avisa) |
+| **Apps** | **Todos os apps do notebook de uma vez** (menu Iniciar + ferramentas básicas), com **busca**; um toque abre o app **maximizado e em primeiro plano**, ou ativa a janela que já existe; **ícones reais** dos executáveis, com glifo genérico quando não há. Nada a cadastrar: a lista acompanha o que está instalado |
 | **Celular como painel** | Botão de **tela cheia** (modo painel compacto, com *safe areas*, retrato e paisagem) e opção de **manter a tela ligada** (Wake Lock, só onde o navegador permite). A **hora do notebook** aparece ao lado do nome na tela Controle |
 | **Mesa** | Relógio, estado e bateria do notebook, **Pomodoro** (foco/pausa, presets, aviso sonoro/vibração) — roda inteiro no celular |
 | **Sistema** | Bloquear, suspender, capturar tela (a imagem só passa pelo seu Wi-Fi); desligar/reiniciar exigem confirmação **validada no servidor** e têm 10 s para cancelar |
@@ -76,7 +76,7 @@ flowchart LR
 | `agent/api.py` | Rotas autenticadas (`/api`); toda rota exige token, exceto `/api/ping` |
 | `agent/local.py` | Pareamento e gestão (`/local`), **somente no próprio notebook** |
 | `agent/security.py` | Rede local, token em tempo constante, dispositivos, confirmações de uso único |
-| `agent/config.py` | `config.json`: porta, token, apps, ambientes do usuário (em `%APPDATA%\PhoneRemote`) |
+| `agent/config.py` | `config.json`: porta, token, apps extras (em `%APPDATA%\PhoneRemote`) |
 | `agent/services/windows.py` | Janelas do Windows: iniciar (ShellExecuteEx), localizar, maximizar e trazer à frente |
 | `agent/services/` | Uma classe por integração com o Windows (substituíveis em testes) |
 | `agent/mdns.py`, `pairing.py` | `notebook.local`, QR Code, endereços |
@@ -119,7 +119,7 @@ Desenvolver o painel sem Windows: `python tools/dev_server.py` (serviços **simu
 | `port` | Porta HTTP (padrão 8765; se mudar, ajuste a regra de Firewall) |
 | `token` | Gerado na primeira execução. Trocar pela bandeja desconecta todos os celulares |
 | `hostname` | Nome mDNS base (`notebook` → `notebook.local`) |
-| `apps` / `environments` | Gerenciados pelo painel; o alvo (`target`) de cada app só existe neste arquivo |
+| `apps` | Opcional: extras que o menu Iniciar não lista (sites, pastas), no formato `{"name": "Google", "target": "https://www.google.com"}`; aparecem junto com os demais apps |
 
 Logs: `%APPDATA%\PhoneRemote\logs\` (rotação 3 × 512 KB; sem tokens).
 
@@ -141,7 +141,7 @@ Logs: `%APPDATA%\PhoneRemote\logs\` (rotação 3 × 512 KB; sem tokens).
 - [x] 3 Pareamento por QR, mDNS e reconexão
 - [x] 4 Executável e instalador — *teste em Windows limpo pendente*
 - [x] 5 Painel final
-- [x] 6 Faixa atual, ambientes, ações do sistema, slides, modo mesa
+- [x] 6 Faixa atual (com capa), atalhos fixos, ações do sistema, slides, modo mesa
 - [x] 7 Documentação e release — *publicar a v1.0 só após a validação manual*
 - Fora do escopo: HTTPS/PWA completa/Wake Lock, atualização automática, Linux/macOS, Spotify Web API, app nativo.
 

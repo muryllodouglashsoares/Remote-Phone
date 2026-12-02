@@ -182,7 +182,7 @@ def test_explorer_always_opens_a_new_window(env):
 def test_non_executable_targets_are_never_matched_to_running_processes(env, target):
     env.running["chrome.exe"] = {1}
     env.api.add(30, pid=1)
-    assert env.l.focus(target) is False and env.l.is_running(target) is False
+    assert env.l.focus(target) is False
 
 
 def test_shortcut_with_arguments_is_not_reused(env, monkeypatch):
@@ -198,7 +198,7 @@ def test_shortcut_without_arguments_resolves_to_its_exe(env, monkeypatch):
     monkeypatch.setattr(L.Launcher, "_read_lnk", staticmethod(lambda p: calls.append(p) or ("C:\\x\\App.EXE", "")))
     env.running["app.exe"] = {1}
     env.api.add(30, pid=1)
-    assert env.l.is_running("C:\\x\\App.lnk") and env.l.open("C:\\x\\App.lnk") == "activated"
+    assert env.l.open("C:\\x\\App.lnk") == "activated"
     assert len(calls) == 1  # o atalho é lido uma vez (cache por data do arquivo)
 
 
@@ -232,7 +232,7 @@ def test_without_windows_nothing_is_opened_and_message_is_generic(monkeypatch):
     with pytest.raises(Unavailable) as exc:
         launcher.open("calc.exe")
     assert "Windows" in str(exc.value) and "calc" not in str(exc.value)
-    assert launcher.focus("calc.exe") is False and launcher.is_running("calc.exe") is False
+    assert launcher.focus("calc.exe") is False
 
 
 def test_watch_errors_never_escape_the_background_thread(env, monkeypatch):

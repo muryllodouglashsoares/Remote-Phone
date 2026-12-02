@@ -1,11 +1,5 @@
 {
   "port": 8765,
   "token": "",
-  "apps": [
-    { "name": "Spotify", "target": "spotify:" },
-    { "name": "Navegador", "target": "https://www.google.com" },
-    { "name": "Explorador", "target": "explorer.exe" },
-    { "name": "Calculadora", "target": "calc.exe" },
-    { "name": "Configurações", "target": "ms-settings:" }
-  ]
+  "apps": []
 }

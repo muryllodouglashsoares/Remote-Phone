@@ -67,17 +67,37 @@
   });
 
   // ---------- faixa atual (consulta leve, só com a área Controle visível) ----------
-  var nowTimer, lastNow = "";
+  var nowTimer, lastNow = "", coverId = "", coverUrl = "", coverSeq = 0;
   function setPlay(status) {
     var playing = status === "playing", known = status === "playing" || status === "paused" || status === "stopped";
     $("#ic-play").style.display = known && playing ? "none" : "";
     $("#ic-pause").style.display = known && !playing ? "none" : "";
     $("#play").setAttribute("aria-label", playing ? "Pausar" : "Tocar");
   }
+  // Capa do álbum: só é baixada quando o id muda; se falhar, a próxima consulta tenta de novo.
+  function showCover(url) {
+    var img = $("#now-cover");
+    if (url) img.src = url; else img.removeAttribute("src");
+    img.hidden = !url;
+    $("#now-art").classList.toggle("has-cover", !!url);
+    if (coverUrl) URL.revokeObjectURL(coverUrl);
+    coverUrl = url || "";
+  }
+  function setCover(id) {
+    id = id || "";
+    if (id === coverId) return;
+    coverId = id;
+    var seq = ++coverSeq;
+    if (!id) { showCover(""); return; }
+    PR.conn.api("/nowplaying/cover").then(function (blob) {
+      if (seq === coverSeq) showCover(URL.createObjectURL(blob));  // a faixa pode ter mudado durante o download
+    }, function () { if (seq === coverSeq) { coverId = ""; showCover(""); } });
+  }
   function renderNow(n) {
     var card = $("#now");
-    if (!n.supported) { card.hidden = true; setPlay("unknown"); return; }
+    if (!n.supported) { card.hidden = true; setCover(""); setPlay("unknown"); return; }
     card.hidden = false;
+    setCover(n.available ? n.cover : "");
     card.classList.toggle("idle", !n.available);
     $("#now-title").textContent = n.available ? (n.title || n.app || "Reproduzindo") : "Nada tocando";
     $("#now-sub").textContent = n.available ? [n.artist, n.app].filter(Boolean).join(" · ") : "Abra um player no notebook";

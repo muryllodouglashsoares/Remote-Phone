@@ -14,3 +14,6 @@ class MediaKeys:
 
     async def now_playing(self) -> dict:
         return await self._now.get()
+
+    def cover(self) -> tuple[bytes, str] | None:
+        return self._now.cover()

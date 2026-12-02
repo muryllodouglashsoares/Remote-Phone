@@ -17,7 +17,7 @@ substituíveis; bandeja, mDNS e logs ao redor.
 | Desafio | Solução |
 |---|---|
 | Testar integrações Windows sem Windows | Serviços como classes injetáveis + fakes; roteiro manual e `--diagnose` para o que só o hardware prova |
-| "Adicionar app pelo painel" sem aceitar caminhos | Catálogo calculado no notebook; o celular escolhe por chave; campos extras rejeitados |
+| Listar/abrir apps pelo painel sem aceitar caminhos | Catálogo calculado no notebook; o celular só envia o id |
 | Pareamento sem digitar token e sem vazar | Token no fragmento da URL; `alt` só da rede local; `/local` só no loopback com checagem de `Host`/`Origin` |
 | IP que muda / mDNS que falha | Nome fixo **e** IP; watchdog de rede; troca automática para o endereço alternativo |
 | Celular antigo | JS/CSS conservadores, sem bibliotecas, fonte e ícones embutidos, polling com recuo |

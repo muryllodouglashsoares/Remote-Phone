@@ -52,16 +52,16 @@ brilho (monitor externo/desktop), bateria (desktop), faixa atual (sem player abe
 | # | Passo | Esperado | OK? |
 |---|---|---|---|
 | 1 | Retrato e paisagem, com as 3 áreas | Sem rolagem na área Controle; navegação inferior/lateral | ☐ |
-| 2 | Apps → Editar: adicionar do catálogo, renomear, reordenar, remover (2 toques) | Persiste após recarregar | ☐ |
+| 2 | Apps: abrir a aba e usar a busca (com e sem acento) | Todos os apps do menu Iniciar aparecem de uma vez, em ordem alfabética; a busca filtra; ícones surgem ao rolar | ☐ |
 | 3 | Ícones | Aparecem ícones reais nítidos; apps sem ícone mostram um glifo genérico (traço, borda tracejada), nunca uma letra | ☐ |
 | 4 | Toques em dispositivo pequeno | Botões confortáveis (≥ 44 px), sliders sem travar | ☐ |
 
 ## F. Funcionalidades do dia a dia (Etapa 6)
 | # | Passo | Esperado | OK? |
 |---|---|---|---|
-| 1 | Tocar algo no Spotify/YouTube | Cartão mostra título, artista e app; vazio amigável sem player | ☐ |
-| 2 | Ambientes: criar um, executar | Abrem os apps escolhidos; os já abertos **não** são reabertos, mas a janela vem para a frente | ☐ |
-| 3 | Editar nome/apps e excluir (2 toques) um ambiente | Persiste após recarregar; instalação nova começa sem nenhum ambiente | ☐ |
+| 1 | Tocar algo no Spotify/YouTube | Cartão mostra a **capa do álbum**, título, artista e app; ao trocar de faixa a capa muda (sem mostrar a anterior por mais de ~10 s); vazio amigável sem player | ☐ |
+| 2 | Aba Controle → atalhos fixos (VS Code, GitHub, Firefox, Git Bash, Figma, Spotify) | Centralizados; cada toque abre o app/site maximizado e em primeiro plano; app não instalado mostra aviso e o bloco fica esmaecido | ☐ |
+| 3 | Modo Mesa | O relógio grande mostra as horas (HH:mm) e atualiza a cada minuto | ☐ |
 | 4 | Bloquear / Suspender / Capturar tela | Funcionam; captura aparece no painel e pode ser salva | ☐ |
 | 5 | Desligar/Reiniciar | Pede confirmação, contagem de 10 s, **Cancelar** funciona (teste o cancelamento!) | ☐ |
 | 6 | Slides (PowerPoint em apresentação) | Anterior/Próximo funcionam | ☐ |

@@ -9,7 +9,7 @@
 
   $("#desk").innerHTML =
     '<div class="desk-grid">' +
-    '<section class="clock-box" aria-label="Relógio"><div class="clock" id="clock">--:--</div><div class="date" id="date"></div>' +
+    '<section class="clock-box" aria-label="Relógio"><div class="clock" id="desk-clock">--:--</div><div class="date" id="date"></div>' +
     '<div class="desk-status"><span class="dot" id="desk-dot"></span><span id="desk-conn">Conectando…</span><span id="desk-bat"></span></div></section>' +
     '<section class="card pomo" id="pomo" aria-label="Pomodoro">' +
     '<div class="pomo-phase" id="pomo-phase">Foco</div>' +
@@ -28,7 +28,7 @@
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function paintClock() {
     var d = new Date();
-    $("#clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    $("#desk-clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
     $("#date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + " de " + MONTHS[d.getMonth()];
   }
   var clockTimer;

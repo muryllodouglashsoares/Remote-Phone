@@ -3,6 +3,7 @@ import argparse
 import logging
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -32,6 +33,17 @@ def _legacy_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
+
+
+def warm_icons(services, config) -> None:
+    """Extrai em segundo plano os ícones de tudo o que o painel lista: o 1º acesso já os encontra prontos."""
+    def run():
+        try:
+            targets = [c["target"] for c in services.launcher.catalog()] + [a["target"] for a in config.apps]
+            services.launcher.warm_icons(targets + services.shortcuts.targets())
+        except Exception:
+            log.exception("Falha ao preparar os ícones.")
+    threading.Thread(target=run, name="icon-warmup-start", daemon=True).start()
 
 
 def _fatal(title_text: str, console: bool) -> None:
@@ -96,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     mdns.start()
-    services.launcher.warm_icons([app["target"] for app in config.apps])  # ícones prontos no 1º acesso
+    warm_icons(services, config)
     try:
         if args.console:
             print(f"\nPhone Remote ativo na porta {config.port}.\n"

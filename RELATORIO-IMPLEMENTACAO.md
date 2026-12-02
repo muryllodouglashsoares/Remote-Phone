@@ -61,7 +61,7 @@ Python + FastAPI + painel web por HTTP/token na rede local), preservando todas a
 - 🟡 Não testei com câmera Android, roteador real nem resolução de `.local` em Android (muitos Androids antigos **não** resolvem — por isso o IP é sempre oferecido).
 
 ### Etapa 4 — Distribuição e instalador — 🟡
-- Arquivos: `packaging/phone-remote.spec`, `installer.iss`, `build.ps1`, `make_icon.py`, `icon.ico`, `.github/workflows/release.yml`, `docs/DISTRIBUICAO.md`.
+- Arquivos: `packaging/phone-remote.spec`, `installer.iss`, `build.ps1`, `make_icon.py` (gera a logo a partir de `logo-source.jpg`), `icon.ico`, `.github/workflows/release.yml`, `docs/DISTRIBUICAO.md`.
 - PyInstaller (executável único, sem console, painel embutido; `--check-bundle` verifica isso); Inno Setup `PhoneRemote-Setup.exe`: menu Iniciar, Firewall **só rede privada** (TCP 8765 + UDP 5353 para o mDNS), início automático opcional; desinstalador remove arquivos, atalhos, regras e a chave `Run`, e **pergunta** (padrão: não) se apaga `%APPDATA%\PhoneRemote`; atualização preserva dados.
 - 🟡 **Nada disto foi compilado nem instalado** (sem Windows). O script e o `.iss` foram escritos com cuidado, mas podem precisar de ajustes no primeiro build (módulos ocultos do PyInstaller, por exemplo).
 
@@ -76,7 +76,7 @@ Python + FastAPI + painel web por HTTP/token na rede local), preservando todas a
 | # | Recurso | Arquivos | Estado |
 |---|---|---|---|
 | 6.1 | **Faixa atual** (título, artista, app, play/pause) via sessão de mídia do Windows (`winrt`, com *fallback* para `winsdk`); estado vazio; sem Spotify API/login | `services/nowplaying.py`, `control.js` | ✅ lógica (18 testes) · 🟡 `winrt` real |
-| 6.2 | **Ambientes** Estudo/Aula/Descanso editáveis; abrem só apps cadastrados, sem duplicar processos já abertos (nem o mesmo alvo duas vezes) | `config.py`, `api.py`, `launcher.py`, `apps.js` | ✅ (11 testes) · 🟡 detecção de processo/atalhos `.lnk` no Windows |
+| 6.2 | ~~Ambientes~~ removidos; aba Apps lista o catálogo inteiro com busca; **atalhos fixos** na aba Controle | `api.py`, `shortcuts.py`, `tiles.js`, `apps.js`, `shortcuts.js` | ✅ testes + E2E · 🟡 resolução de instalações no Windows |
 | 6.3 | **Sistema**: bloquear, suspender, capturar tela (só em memória), desligar e reiniciar com **confirmação exigida pelo servidor** (código de uso único, 15 s) + contagem de 10 s cancelável + auditoria no log | `services/system.py`, `security.py`, `system.js` | ✅ (13 testes) · 🟡 `LockWorkStation`, `SetSuspendState`, `shutdown`, `ImageGrab` |
 | 6.4 | **Slides**: anterior/próximo (PageUp/PageDown, como os apresentadores) | `services/slides.py`, `slides.js` | ✅ (9 testes) · 🟡 testar com seu PowerPoint |
 | 6.5 | **Modo mesa**: relógio, estado e bateria, Pomodoro (presets, pausar, pular, aviso sonoro/vibração, persistência) — tudo local, sem requisições extras | `pomodoro.js`, `desk.js` | ✅ (lógica com 12 testes em Node) · 🟡 áudio/vibração no seu aparelho |
@@ -97,10 +97,10 @@ phone-remote/
 │   ├── main.py            entrada: bandeja ou --console; --diagnose, --check-bundle, --version
 │   ├── app.py             FastAPI: guarda de rede local, rotas, painel estático (sem cache)
 │   ├── api.py             rotas /api (token): status, volume, mudo, brilho, mídia, faixa atual,
-│   │                      apps (+catálogo/ícones), ambientes, sistema, slides
+│   │                      apps (catálogo/ícones), atalhos fixos, sistema, slides
 │   ├── local.py           rotas /local (só loopback): pareamento QR e troca de token
 │   ├── security.py        rede local, token (tempo constante), dispositivos, confirmações
-│   ├── config.py          config.json: porta, token, hostname, apps, ambientes
+│   ├── config.py          config.json: porta, token, hostname, apps extras
 │   ├── pairing.py / mdns.py   endereços, QR (SVG), notebook.local
 │   ├── tray.py / autostart.py / singleton.py / log.py / server.py / paths.py
 │   ├── diagnostics.py
@@ -139,7 +139,7 @@ Todo o código, testes, CI, scripts de build, instalador, documentação, mídia
 | **Tela do celular** | Sem HTTPS não há Wake Lock: configure "tela sempre ligada enquanto carrega" nas opções do Android |
 | **Mídia do README** | Gravar o pareamento e os controles no seu aparelho e substituir os GIFs simulados em `docs/media/` |
 
-Funcionalidades **sem** configuração externa além de rodar no Windows: volume, mudo, brilho, mídia, abrir apps, ambientes, slides, modo mesa.
+Funcionalidades **sem** configuração externa além de rodar no Windows: volume, mudo, brilho, mídia, abrir apps, atalhos fixos, slides, modo mesa.
 
 ---
 

@@ -42,6 +42,16 @@ def run(services: Services, config: Config) -> int:
             raise Unavailable("não foi possível extrair o ícone de explorer.exe")
         return f"{len(data)} bytes (PNG)"
 
+    def apps():
+        found = len(services.launcher.catalog()) + len(config.apps)
+        if not found:
+            raise Unavailable("nenhum app encontrado (esperado fora do Windows)")
+        return f"{found} apps listados no painel"
+
+    def shortcuts():
+        items = services.shortcuts.items()
+        return ", ".join(f"{s['name']}: {'ok' if s['available'] else 'NÃO ENCONTRADO'}" for s in items)
+
     def mdns():
         import zeroconf
         return f"zeroconf {zeroconf.__version__}"
@@ -56,6 +66,7 @@ def run(services: Services, config: Config) -> int:
     check("Ícones de executáveis (Shell API)", icon)
     check("mDNS (zeroconf)", mdns)
     check("Rede local", local_ip)
-    check("Apps configurados", lambda: [a["name"] for a in config.apps])
+    check("Apps do painel (menu Iniciar + extras)", apps)
+    check("Atalhos fixos (aba Controle)", shortcuts)
     print(f"\n{failures} falha(s). Siga docs/VALIDACAO-MANUAL.md para testar do celular.")
     return 1 if failures else 0

@@ -49,6 +49,9 @@ class FakeMedia:
     async def now_playing(self):
         return getattr(self, "playing", {"supported": True, "available": False})
 
+    def cover(self):
+        return getattr(self, "cover_data", None)  # (bytes, mime) ou None
+
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
@@ -62,13 +65,9 @@ class FakeLauncher:
 
     def __init__(self, fail=False):
         self.opened, self.fail = [], fail
-        self.running: set[str] = set()
         self.windows: set[str] = set()   # alvos que estão abertos COM janela (focus os encontra)
         self.focused: list[str] = []
         self.fail_targets: set[str] = set()
-
-    def is_running(self, target):
-        return target in self.running
 
     def focus(self, target):
         if target in self.windows:

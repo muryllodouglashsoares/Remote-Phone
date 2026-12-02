@@ -186,13 +186,7 @@ class Launcher:
         except Exception:
             return set()
 
-    # ---------- já está aberto? (ambientes evitam processos duplicados) ----------
-    def is_running(self, target: str) -> bool:
-        exe = self._exe_info(target)[0]
-        if not exe or exe in ALWAYS_NEW:
-            return False
-        return bool(self._pids_named(exe))
-
+    # ---------- resolução do executável de um alvo ----------
     def _exe_info(self, target: str) -> tuple[str | None, bool]:
         """(nome do .exe, tem argumentos?) de .exe/.lnk; (None, False) para pastas, URLs e protocolos."""
         low = target.lower()

@@ -10,10 +10,10 @@ from pathlib import Path
 ICONS = ["sliders-horizontal", "layout-grid", "timer", "volume-2", "volume-1", "volume-x", "sun", "skip-back",
          "skip-forward", "play", "pause", "plus", "minus", "trash-2", "pencil", "chevron-up", "chevron-down",
          "chevron-left", "chevron-right", "x", "check", "power", "presentation", "lock", "moon", "camera",
-         "rotate-cw", "wifi-off", "battery-charging", "battery", "music", "layers", "search", "rotate-ccw",
+         "rotate-cw", "wifi-off", "battery-charging", "battery", "music", "search", "rotate-ccw",
          "bell", "bell-off", "smartphone", "monitor", "arrow-left", "arrow-right", "triangle-alert", "download",
          "maximize", "minimize", "globe", "folder", "settings", "calculator", "file-text", "activity", "terminal",
-         "app-window", "mail", "lightbulb"]
+         "app-window", "mail", "lightbulb", "code-xml", "git-branch", "pen-tool"]
 
 src = Path(sys.argv[1])
 out = ['<svg xmlns="http://www.w3.org/2000/svg" style="display:none">']
