@@ -20,6 +20,7 @@ from agent.app import create_app  # noqa: E402
 from agent.config import Config  # noqa: E402
 from agent.paths import static_dir  # noqa: E402
 from agent.services import Services  # noqa: E402
+from agent.services.shortcuts import PinnedShortcuts
 from agent.services.shortcuts import PinnedShortcuts  # noqa: E402
 from tests import fakes  # noqa: E402
 
