@@ -4,8 +4,9 @@ import hashlib
 import io
 import logging
 import sys
+from datetime import datetime
 
-from agent.errors import Unavailable
+from agent.errors import SeekNotSupported, Unavailable
 
 log = logging.getLogger("phone_remote.nowplaying")
 
@@ -19,6 +20,57 @@ COVER_TIMEOUT = 1.5     # s: a capa nunca pode atrasar título/artista (o painel
 COVER_MAX_BYTES = 8_000_000
 COVER_MAX_SIDE = 512    # px: o painel mostra ~72 px; 512 cobre telas 3x e mantém o JPEG leve no Wi-Fi
 COVER_REREADS = 3       # o Windows às vezes entrega a capa da faixa anterior por um instante: relê 3 vezes
+
+
+TICKS_PER_MS = 10_000        # TimeSpan do Windows: unidades de 100 ns
+MAX_SEEK_MS = 86_400_000     # 24 h: limite de sanidade para o pedido do celular
+
+
+def _to_ms(value) -> int | None:
+    """TimeSpan do WinRT (timedelta; ou ticks de 100 ns em bindings antigos) -> milissegundos."""
+    if value is None:
+        return None
+    if hasattr(value, "total_seconds"):
+        return int(value.total_seconds() * 1000)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return int(value / TICKS_PER_MS)
+    return None
+
+
+def _seekable(playback) -> bool:
+    controls = getattr(playback, "controls", None)
+    return bool(getattr(controls, "is_playback_position_enabled", False))
+
+
+def read_timeline(session, playback, playing: bool, now: datetime | None = None) -> dict | None:
+    """Linha do tempo REAL da sessão: {duration_ms, position_ms, seekable}. None se o player não informa
+    duração (transmissões ao vivo, players sem suporte): nada é inventado.
+
+    A posição do Windows vale para `last_updated_time`; com a faixa tocando, soma-se o tempo decorrido
+    desde então (o player só atualiza a linha do tempo quando algo muda: play, pausa, busca)."""
+    getter = getattr(session, "get_timeline_properties", None)
+    if getter is None:
+        return None
+    try:
+        tl = getter()
+        start, end = _to_ms(tl.start_time) or 0, _to_ms(tl.end_time)
+        position = _to_ms(tl.position)
+        updated = getattr(tl, "last_updated_time", None)
+    except Exception as exc:  # propriedade ausente, COMError...
+        log.info("Linha do tempo indisponível: %r", exc)
+        return None
+    if end is None or position is None or end - start <= 0:
+        return None
+    duration = end - start
+    position -= start
+    if playing and isinstance(updated, datetime):
+        rate = getattr(playback, "playback_rate", None)
+        rate = rate if isinstance(rate, (int, float)) and not isinstance(rate, bool) and rate > 0 else 1.0
+        elapsed = ((now or datetime.now(updated.tzinfo)) - updated).total_seconds() * 1000
+        if elapsed > 0:
+            position += elapsed * rate
+    return {"duration_ms": duration, "position_ms": int(max(0, min(position, duration))),
+            "seekable": _seekable(playback)}
 
 
 def friendly_app(app_id: str | None) -> str | None:
@@ -133,7 +185,39 @@ class NowPlaying:
         cover = await self._cover_for(props, f"{app}|{title}|{artist}")
         if cover:
             info["cover"] = cover  # id da capa: o painel só a baixa quando muda
+        timeline = read_timeline(session, playback, status == "playing")
+        if timeline:
+            info["timeline"] = timeline  # ausente = o player não informa duração/posição
         return info
+
+    async def seek(self, position_ms: int) -> int:
+        """Muda a posição da faixa atual (ms desde o início). Devolve a posição pedida ao player, já limitada
+        à duração. SeekNotSupported: o player não permite. Unavailable: sem sessão ou o player recusou."""
+        if self._provider is _default_manager and sys.platform != "win32":
+            raise Unavailable("Mudar a posição da música só é possível no Windows.")
+        try:
+            return await asyncio.wait_for(self._seek(int(position_ms)), TIMEOUT)
+        except Unavailable:
+            raise
+        except Exception as exc:  # timeout, COMError...
+            log.info("Não foi possível mudar a posição: %r", exc)
+            raise Unavailable("O player não respondeu ao pedido.") from exc
+
+    async def _seek(self, position_ms: int) -> int:
+        manager = await self._provider()
+        session = manager.get_current_session()
+        if session is None:
+            raise Unavailable("Nenhuma música tocando.")
+        if not _seekable(session.get_playback_info()):
+            raise SeekNotSupported("Este player não permite mudar a posição da música.")
+        timeline = read_timeline(session, None, False)
+        if timeline is None:
+            raise SeekNotSupported("Este player não informa a duração da música.")
+        start = _to_ms(session.get_timeline_properties().start_time) or 0
+        target = max(0, min(position_ms, timeline["duration_ms"], MAX_SEEK_MS))
+        if not await session.try_change_playback_position_async((start + target) * TICKS_PER_MS):
+            raise Unavailable("O player recusou a mudança de posição.")
+        return target
 
     def _forget(self) -> None:
         self._track, self._reads, self._cover = None, 0, None

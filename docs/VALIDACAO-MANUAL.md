@@ -19,6 +19,10 @@ brilho (monitor externo/desktop), bateria (desktop), faixa atual (sem player abe
 | 4 | Com som mudo, subir o volume | Som é reativado | ☐ |
 | 5 | Brilho (slider e − / +) | Brilho da tela interna muda; **em monitor sem suporte o controle não aparece** | ☐ |
 | 6 | Play/pause, próxima, anterior (Spotify e YouTube) | Reagem; o ícone play/pause acompanha o estado | ☐ |
+| 6a | Barra de progresso (Spotify): tempo atual/total, deixar tocar 10 s, pausar, retomar | Mostra a posição real; avança; para na pausa; volta a andar ao retomar; troca de faixa reinicia a barra | ☐ |
+| 6b | Arrastar/tocar na barra | A música pula para o ponto escolhido no notebook; a barra não "volta" para o ponto antigo | ☐ |
+| 6c | Player sem busca ou sem duração (transmissão ao vivo, alguns sites no Chrome) | Barra desabilitada ou `--:--`; capa, título e demais botões seguem funcionando | ☐ |
+| 6d | Capa em retrato e paisagem | Capa quadrada e grande, sem distorção; título longo não quebra o layout; logo do app ao lado do nome | ☐ |
 | 7 | Mexer no volume pelo teclado do notebook | Painel atualiza em ~3 s | ☐ |
 | 8 | Abrir cada app da lista | Abre; app inexistente → mensagem genérica, sem caminho | ☐ |
 
@@ -52,7 +56,7 @@ brilho (monitor externo/desktop), bateria (desktop), faixa atual (sem player abe
 | # | Passo | Esperado | OK? |
 |---|---|---|---|
 | 1 | Retrato e paisagem, com as 3 áreas | Sem rolagem na área Controle; navegação inferior/lateral | ☐ |
-| 2 | Apps: abrir a aba e usar a busca (com e sem acento) | Todos os apps do menu Iniciar aparecem de uma vez, em ordem alfabética; a busca filtra; ícones surgem ao rolar | ☐ |
+| 2 | Apps: abrir a aba (sem busca) e abrir 3 apps, um deles 2 vezes; recarregar a página | Todos os apps aparecem de uma vez; os usados sobem para **Mais utilizados** (mais usado primeiro; empate A-Z) e a ordem persiste após recarregar; abertura que falha não conta | ☐ |
 | 3 | Ícones | Aparecem ícones reais nítidos; apps sem ícone mostram um glifo genérico (traço, borda tracejada), nunca uma letra | ☐ |
 | 4 | Toques em dispositivo pequeno | Botões confortáveis (≥ 44 px), sliders sem travar | ☐ |
 
@@ -79,6 +83,9 @@ brilho (monitor externo/desktop), bateria (desktop), faixa atual (sem player abe
 | 7 | Dois toques rápidos no mesmo app | Só uma instância | ☐ |
 | 8 | Aba Apps com muitos apps (30+) | Todos visíveis, rolagem fluida, ícones chegam sem travar o painel | ☐ |
 | 9 | Ícones: exe, `.lnk`, Spotify (`spotify:`), Configurações, pasta | Ícone real nítido quando existe; glifo genérico quando não | ☐ |
+| 9a | Colocar `visual-studio-code.png` em `%APPDATA%\PhoneRemote\brands` e recarregar a aba Apps | O app passa a usar a logo local (sem deformar) | ☐ |
+| 9b | Abrir `http://IP:8765/pair.html` (clique na bandeja) e o painel; ver a aba do navegador | Favicon novo (celular + notebook + Wi-Fi vermelho) nas duas páginas; se ainda aparecer o antigo, atualizar com Ctrl+F5 | ☐ |
+| 9c | Instalar o painel como app (Chrome → "Adicionar à tela inicial") | Ícone novo na tela inicial (192/512, versão maskable sem cantos brancos) | ☐ |
 | 10 | Tela cheia no Chrome/Firefox/Samsung Internet (Android) em retrato e paisagem, com notch/navegação por gestos | Sem barras do navegador; nada cortado; **voltar** sai do modo | ☐ |
 | 11 | Navegador sem tela cheia (iPhone/Safari, WebView) | Modo painel compacto e aviso, sem quebrar | ☐ |
 | 12 | Sistema → "Manter a tela ligada" em `http://IP:8765` | Aparece **desabilitado com explicação** (Wake Lock exige HTTPS/localhost) | ☐ |

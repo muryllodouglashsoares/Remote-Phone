@@ -40,13 +40,14 @@ with sync_playwright() as p:
     pg.click("#tab-apps"); pg.wait_for_selector("#tiles .tile")
     total = pg.locator("#tiles .tile").count()
     check("todos os apps do notebook listados de uma vez", total == len(DEMO_APPS))
-    pg.fill("#apps-search", "bloco"); pg.wait_for_timeout(200)
-    check("busca filtra a lista", pg.locator("#tiles .tile").count() == 1)
-    pg.fill("#apps-search", ""); pg.click("#tiles .tile >> nth=0"); pg.wait_for_timeout(200)
+    check("aba Apps sem campo de busca", pg.locator("#apps-search, #view-apps input[type=search]").count() == 0)
+    pg.click("#tiles .tile >> nth=0"); pg.wait_for_timeout(1300)
+    check("app aberto sobe para 'Mais utilizados'", pg.locator("#tiles-top .tile").count() == 1)
 
     pg.reload(); pg.wait_for_selector("#dot.on")
     check("última área é restaurada", pg.get_attribute("#tab-apps", "aria-selected") == "true")
-    check("lista completa após recarregar", pg.locator("#tiles .tile").count() == total)
+    check("lista completa após recarregar", pg.locator("#tiles .tile, #tiles-top .tile").count() == total)
+    check("histórico de uso persiste após recarregar", pg.locator("#tiles-top .tile").count() == 1)
 
     pg2 = b.new_context().new_page()
     pg2.goto(base)

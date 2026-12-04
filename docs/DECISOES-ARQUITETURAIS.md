@@ -79,10 +79,16 @@ com busca. Uma única fonte de verdade (o que está instalado) elimina adicionar
 sincronização entre lista e ambientes. A chave `environments` de `config.json` antigos é descartada ao salvar.
 
 ## 16. Ícones
-`SHGetFileInfo` + lista de imagens *jumbo* do shell (até 256 px), recortada e reduzida a ≤96 px; cai no ícone de 32 px se a lista falhar. Cache em disco (`icons-v2`), invalidado quando o exe é mais novo; uma extração por vez; falhas lembradas por 10 min; pré-aquecimento em segundo plano ao iniciar. O painel baixa até 4 ícones em paralelo, com cache HTTP de 1 dia, e usa um **glifo genérico** (por tipo de alvo: web, pasta, configurações, música…) enquanto não há ícone real. Nenhum serviço externo.
+`SHGetFileInfo` + lista de imagens *jumbo* do shell (até 256 px), recortada e reduzida a ≤128 px; cai no ícone de 32 px se a lista falhar. Logos oficiais guardadas localmente (`static/brands/<app>.png` ou `%APPDATA%\PhoneRemote\brands`) têm prioridade e nunca são baixadas. Cache em disco (`icons-v3`), invalidado quando o exe é mais novo; uma extração por vez; falhas lembradas por 10 min; pré-aquecimento em segundo plano ao iniciar. O painel baixa até 4 ícones em paralelo, com cache HTTP de 1 dia, e usa um **glifo genérico** (por tipo de alvo: web, pasta, configurações, música…) enquanto não há ícone real. Nenhum serviço externo.
 
 ## 17. Tela cheia e Wake Lock no celular
 Fullscreen API exige gesto do usuário (o botão) e não existe no iPhone: sem ela o **modo painel compacto** funciona igual e o usuário é avisado. **Wake Lock só existe em contexto seguro (HTTPS/localhost)** e o painel roda em `http://` na rede local, então na prática ficará **indisponível** nesse uso; a opção aparece desabilitada com a explicação. Alternativas fora do escopo (decisão do dono): HTTPS local com certificado confiável, a *flag* `unsafely-treat-insecure-origin-as-secure` do Chrome, ou o tempo de tela do Android. Quando disponível, é liberado ao sair do modo e pedido de novo ao voltar à aba.
 
 ## 18. Hora do notebook sem requisições extras
 `/api/status` (já consultado) devolve a hora local ISO com fuso; o painel calcula a diferença para o relógio do celular e mostra `HH:mm` no fuso do notebook, redesenhando só a cada virada de minuto. Variações menores que 2 s não trocam a referência (o minuto não pisca).
+
+
+## Barra de progresso da música e histórico de uso (decisões)
+- **Posição vem do Windows, não de estimativa.** `GetTimelineProperties` informa início/fim/posição e o instante da última atualização; o agente soma o tempo decorrido só se estiver tocando. Sem duração (ao vivo, player sem suporte) não há `timeline` e a barra fica indisponível: nunca se simula progresso. `seekable` vem de `IsPlaybackPositionEnabled`; sem ele o `POST /nowplaying/seek` responde `409`.
+- **Poucas consultas.** O painel já consulta `/nowplaying` a cada 3 s; a barra avança com o relógio local (250 ms) e só adota a posição do servidor quando a faixa/duração/estado (play, pausa) mudou ou quando o desvio passa de 1,5 s. Logo após uma busca, a posição antiga que o player ainda informa é ignorada por 1,5 s.
+- **Uso por id, só em sucesso.** O contador (`localStorage`, `pr_app_usage`) usa o id estável do catálogo e só soma depois que `POST /apps/{id}/launch` responde com sucesso; o app sobe de posição 0,9 s depois (o bloco não some debaixo do dedo). Ele fica no celular (cada aparelho tem o seu histórico) e não altera a descoberta de apps do notebook.

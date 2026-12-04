@@ -1,11 +1,21 @@
 import asyncio
 import io
 import sys
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 
 import pytest
 
-from agent.services.nowplaying import COVER_MAX_SIDE, COVER_REREADS, NowPlaying, friendly_app, prepare_cover
+from agent.errors import SeekNotSupported, Unavailable
+from agent.services.nowplaying import (
+    COVER_MAX_SIDE,
+    COVER_REREADS,
+    NowPlaying,
+    _default_manager,
+    friendly_app,
+    prepare_cover,
+    read_timeline,
+)
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -198,3 +208,183 @@ def test_cover_endpoint(client, services):
 
 def test_cover_endpoint_requires_token(anon):
     assert anon.get("/api/nowplaying/cover").status_code == 401
+
+
+# ---------- linha do tempo (barra de progresso) e busca de posição ----------
+T0 = datetime(2026, 12, 3, 12, 0, 0, tzinfo=timezone.utc)
+
+
+def timeline(start=0, end=240, position=84, updated=T0):
+    sec = lambda n: timedelta(seconds=n)  # noqa: E731
+    return NS(start_time=sec(start), end_time=sec(end), position=sec(position), last_updated_time=updated,
+              min_seek_time=sec(start), max_seek_time=sec(end))
+
+
+def with_timeline(tl, seekable=True, status=4, changed=None, **kw):
+    """Sessão de mídia com linha do tempo; `changed` registra os pedidos de mudança de posição (em ticks)."""
+    session = make_session(status=status, **kw)
+    session.get_playback_info = lambda: NS(playback_status=status, controls=NS(is_playback_position_enabled=seekable))
+    session.get_timeline_properties = lambda: tl
+    calls = changed if changed is not None else []
+
+    async def change(ticks):
+        calls.append(ticks)
+        return True
+    session.try_change_playback_position_async = change
+    return session
+
+
+def test_timeline_is_reported_with_real_duration_and_position():
+    session = with_timeline(timeline(position=84), status=5)   # pausado: a posição não anda
+    info = run(NowPlaying(make_manager(session)).get())
+    assert info["timeline"] == {"duration_ms": 240_000, "position_ms": 84_000, "seekable": True}
+
+
+def test_position_advances_with_the_clock_only_while_playing():
+    playing = with_timeline(timeline(position=84), status=4)
+    now = T0 + timedelta(seconds=10)
+    assert read_timeline(playing, playing.get_playback_info(), True, now)["position_ms"] == 94_000
+    assert read_timeline(playing, playing.get_playback_info(), False, now)["position_ms"] == 84_000
+
+
+def test_position_never_exceeds_the_duration_or_goes_negative():
+    s = with_timeline(timeline(position=235))
+    assert read_timeline(s, s.get_playback_info(), True, T0 + timedelta(seconds=60))["position_ms"] == 240_000
+    s = with_timeline(timeline(position=0, updated=T0 + timedelta(seconds=30)))   # relógio levemente atrasado
+    assert read_timeline(s, s.get_playback_info(), True, T0)["position_ms"] == 0
+
+
+def test_timeline_is_relative_to_the_start_time():
+    s = with_timeline(timeline(start=10, end=250, position=94), status=5)
+    assert read_timeline(s, s.get_playback_info(), False)["position_ms"] == 84_000
+    assert read_timeline(s, s.get_playback_info(), False)["duration_ms"] == 240_000
+
+
+def test_session_without_timeline_has_no_timeline_key():
+    info = run(NowPlaying(make_manager(make_session())).get())   # sessão sem get_timeline_properties
+    assert "timeline" not in info and info["available"] is True
+
+
+@pytest.mark.parametrize("tl", [timeline(end=0, position=0), timeline(start=5, end=5), timeline(end=-1)])
+def test_unknown_duration_means_no_timeline(tl):
+    """Transmissões ao vivo e players sem duração: nada de barra inventada."""
+    s = with_timeline(tl)
+    assert "timeline" not in run(NowPlaying(make_manager(s)).get())
+
+
+def test_timeline_read_failure_does_not_break_the_track_info():
+    session = make_session()
+
+    def boom():
+        raise OSError("COM falhou")
+    session.get_timeline_properties = boom
+    info = run(NowPlaying(make_manager(session)).get())
+    assert info["title"] == "Faixa" and "timeline" not in info
+
+
+def test_seekable_reflects_the_player_capability():
+    s = with_timeline(timeline(), seekable=False)
+    assert read_timeline(s, s.get_playback_info(), False)["seekable"] is False
+
+
+def test_seek_sends_the_position_in_100ns_ticks():
+    calls = []
+    session = with_timeline(timeline(), changed=calls)
+    assert run(NowPlaying(make_manager(session)).seek(90_500)) == 90_500
+    assert calls == [90_500 * 10_000]
+
+
+def test_seek_is_clamped_to_the_track():
+    calls = []
+    session = with_timeline(timeline(start=10, end=250), changed=calls)
+    assert run(NowPlaying(make_manager(session)).seek(9_999_999)) == 240_000
+    assert calls == [250 * 10_000_000]   # início + duração = fim da faixa
+
+
+def test_seek_refused_when_the_player_does_not_support_it():
+    calls = []
+    session = with_timeline(timeline(), seekable=False, changed=calls)
+    with pytest.raises(SeekNotSupported):
+        run(NowPlaying(make_manager(session)).seek(1000))
+    assert calls == []
+
+
+def test_seek_refused_without_duration():
+    session = with_timeline(timeline(end=0, position=0))
+    with pytest.raises(SeekNotSupported):
+        run(NowPlaying(make_manager(session)).seek(1000))
+
+
+def test_seek_without_session_or_when_player_declines():
+    with pytest.raises(Unavailable):
+        run(NowPlaying(make_manager(None)).seek(1000))
+    session = with_timeline(timeline())
+
+    async def decline(ticks):
+        return False
+    session.try_change_playback_position_async = decline
+    with pytest.raises(Unavailable):
+        run(NowPlaying(make_manager(session)).seek(1000))
+
+
+def test_seek_failure_becomes_unavailable():
+    async def boom():
+        raise OSError("COM falhou")
+    with pytest.raises(Unavailable):
+        run(NowPlaying(boom).seek(1000))
+
+
+def test_seek_off_windows_is_unavailable(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert NowPlaying()._provider is _default_manager
+    with pytest.raises(Unavailable):
+        run(NowPlaying().seek(1000))
+
+
+# ---------- rotas ----------
+def test_seek_endpoint(client, services):
+    res = client.post("/api/nowplaying/seek", json={"position_ms": 61_000})
+    assert res.status_code == 200 and res.json() == {"position_ms": 61_000} and services.media.seeked == [61_000]
+
+
+@pytest.mark.parametrize("body", [{}, {"position_ms": -1}, {"position_ms": "10"}, {"position_ms": 1.5}, {"position_ms": 10**12}])
+def test_seek_endpoint_validates_the_position(client, services, body):
+    assert client.post("/api/nowplaying/seek", json=body).status_code == 422
+    assert not getattr(services.media, "seeked", [])
+
+
+def test_seek_endpoint_maps_player_limits(client, services):
+    services.media.seek_error = SeekNotSupported("Este player não permite mudar a posição da música.")
+    res = client.post("/api/nowplaying/seek", json={"position_ms": 1000})
+    assert res.status_code == 409 and "não permite" in res.json()["detail"]
+    services.media.seek_error = Unavailable("Nenhuma música tocando.")
+    assert client.post("/api/nowplaying/seek", json={"position_ms": 1000}).status_code == 503
+
+
+def test_seek_endpoint_requires_token(anon):
+    assert anon.post("/api/nowplaying/seek", json={"position_ms": 1000}).status_code == 401
+
+
+def test_nowplaying_endpoint_passes_the_timeline_through_and_links_the_player_app(client, services):
+    services.media.playing = {"supported": True, "available": True, "title": "T", "artist": "A", "app": "Visual Studio Code",
+                              "status": "playing", "timeline": {"duration_ms": 1000, "position_ms": 10, "seekable": False}}
+    body = client.get("/api/nowplaying").json()
+    assert body["timeline"]["seekable"] is False and body["app_id"] == "k-code"
+
+
+def test_nowplaying_endpoint_without_a_known_player_app_has_no_app_id(client, services):
+    services.media.playing = {"supported": True, "available": True, "title": "T", "artist": "A", "app": "Meuplayer", "status": "paused"}
+    assert "app_id" not in client.get("/api/nowplaying").json()
+    services.media.playing = {"supported": True, "available": False}
+    assert client.get("/api/nowplaying").json() == {"supported": True, "available": False}
+
+
+def test_match_player_app():
+    from agent.api import match_player_app
+    entries = [{"key": "a", "name": "Google Chrome"}, {"key": "b", "name": "Microsoft Edge"}, {"key": "c", "name": "Spotify"},
+               {"key": "d", "name": "Chrome Remote Desktop"}, {"key": "e", "name": "Edgenuity"}]
+    assert match_player_app(entries, "Chrome")["key"] == "a"          # o nome mais curto
+    assert match_player_app(entries, "edge")["key"] == "b"            # palavra inteira: "Edgenuity" não conta
+    assert match_player_app(entries, "SPOTIFY")["key"] == "c"
+    assert match_player_app(entries, "Meuplayer") is None and match_player_app(entries, None) is None
+    assert match_player_app(entries, "C++") is None                   # caracteres especiais não quebram a busca

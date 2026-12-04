@@ -20,6 +20,7 @@ from agent.app import create_app  # noqa: E402
 from agent.config import Config  # noqa: E402
 from agent.paths import static_dir  # noqa: E402
 from agent.services import Services  # noqa: E402
+from agent.services.shortcuts import PinnedShortcuts  # noqa: E402
 from tests import fakes  # noqa: E402
 
 DEMO_APPS = ["Visual Studio Code", "Firefox", "Git Bash", "Figma", "Spotify", "Calculadora", "Bloco de Notas",
@@ -40,7 +41,7 @@ class DemoLauncher(fakes.FakeLauncher):
     def catalog(self):
         return [dict(c) for c in sorted(self._catalog, key=lambda c: c["name"].lower())]
 
-    def icon_png(self, target):
+    def icon_png(self, target, name=None):
         n = sum(map(ord, target))
         if n % 4 == 0:  # ~1/4 sem ícone real: mostra o glifo genérico
             return None
@@ -77,10 +78,13 @@ def main() -> None:
     config = Config(Path(tempfile.mkdtemp()) / "config.json")
     media = fakes.FakeMedia()
     media.playing = {"supported": True, "available": True, "title": "Faixa de demonstração",
-                     "artist": "Artista (simulado)", "app": "Spotify", "status": "playing", "cover": "demo"}
+                     "artist": "Artista (simulado)", "app": "Spotify", "status": "playing", "cover": "demo",
+                     "timeline": {"duration_ms": 243000, "position_ms": 84000, "seekable": True}}  # posição fixa na simulação
     media.cover_data = (demo_cover(), "image/jpeg")
+    launcher = DemoLauncher()
     services = Services(audio=fakes.FakeAudio(level=45), display=fakes.FakeDisplay(level=70),
-                        media=media, launcher=DemoLauncher(), system=fakes.FakeSystem(), slides=fakes.FakeSlides())
+                        media=media, launcher=launcher, system=fakes.FakeSystem(), slides=fakes.FakeSlides(),
+                        shortcuts=PinnedShortcuts(launcher, exists=lambda path: False))  # só o menu Iniciar simulado
     config._data["token"] = "demo-token-nao-e-real"  # só no servidor de demonstração (loopback)
     pairing.private_ipv4s = lambda: ["192.168.0.20"]  # endereço fictício para as capturas
     print(f"http://127.0.0.1:{port}/#t={config.token}", flush=True)

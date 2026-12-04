@@ -1,5 +1,6 @@
 """Rotas autenticadas da API (/api). Toda rota exige o token, exceto /api/ping."""
 import logging
+import re
 import socket
 from datetime import datetime
 from typing import Literal
@@ -9,7 +10,7 @@ from pydantic import BaseModel, Field, StrictInt
 
 from agent import __version__
 from agent.config import Config
-from agent.errors import Unavailable
+from agent.errors import SeekNotSupported, Unavailable
 from agent.security import ConfirmationStore, DeviceRegistry, RateLimitedLog, token_matches
 from agent.services import Services
 from agent.services.launcher import app_kind, catalog_key
@@ -29,6 +30,10 @@ class MuteIn(BaseModel):
 
 class MediaIn(BaseModel):
     action: Literal["play_pause", "next", "previous"]
+
+
+class SeekIn(BaseModel):
+    position_ms: StrictInt = Field(ge=0, le=86_400_000)  # posição desejada, em ms desde o início da faixa
 
 
 class SlideIn(BaseModel):
@@ -53,6 +58,17 @@ def resolve_level(body: LevelIn, current: int | None) -> int:
 
 def _unavailable(exc: Unavailable, code: int = 503) -> HTTPException:
     return HTTPException(status_code=code, detail=str(exc))
+
+
+def match_player_app(entries: list[dict], player: str | None) -> dict | None:
+    """App do catálogo que corresponde ao nome do player da sessão de mídia ("Chrome" -> "Google Chrome").
+    Procura o nome como palavra inteira (sem diferenciar caixa) e prefere o nome mais curto; sem
+    correspondência clara, None: o painel mostra só o texto, nunca o logo de outro app."""
+    if not player:
+        return None
+    pattern = re.compile(r"(?<![\w])" + re.escape(player.strip()) + r"(?![\w])", re.IGNORECASE)
+    found = [e for e in entries if pattern.search(e["name"])]
+    return min(found, key=lambda e: (len(e["name"]), e["name"].lower())) if found else None
 
 
 def public_router() -> APIRouter:
@@ -143,11 +159,14 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
                   for a in config.apps if a["target"].lower() not in known]
         return sorted(items + extras, key=lambda c: c["name"].lower())
 
-    def app_target(app_id: str) -> str:
+    def app_entry(app_id: str) -> dict:
         entry = next((c for c in app_entries() if c["key"] == app_id), None)
         if entry is None:
             raise HTTPException(status_code=404, detail="App não encontrado.")
-        return entry["target"]
+        return entry
+
+    def app_target(app_id: str) -> str:
+        return app_entry(app_id)["target"]
 
     def launch(target: str):
         try:
@@ -228,8 +247,21 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
 
     @router.get("/nowplaying")
     async def now_playing():
-        """Faixa atual. Sem sessão de mídia: available=false (não é erro)."""
-        return await services.media.now_playing()
+        """Faixa atual. Sem sessão de mídia: available=false (não é erro). `timeline` só existe se o player
+        informa duração/posição; `app_id` (se o player é um app do catálogo) permite buscar o logo dele."""
+        info = await services.media.now_playing()
+        entry = match_player_app(app_entries(), info.get("app")) if info.get("available") else None
+        return {**info, "app_id": entry["key"]} if entry else info
+
+    @router.post("/nowplaying/seek")
+    async def now_playing_seek(body: SeekIn):
+        """Muda a posição da música (só players que permitem; senão 409)."""
+        try:
+            return {"position_ms": await services.media.seek(body.position_ms)}
+        except SeekNotSupported as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except Unavailable as exc:
+            raise _unavailable(exc) from exc
 
     @router.get("/nowplaying/cover")
     def now_playing_cover():
@@ -251,7 +283,8 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
 
     @router.get("/apps/{app_id}/icon")
     def app_icon(app_id: str):
-        return icon_response(services.launcher.icon_png(app_target(app_id)))
+        entry = app_entry(app_id)
+        return icon_response(services.launcher.icon_png(entry["target"], entry["name"]))
 
     # ---------- atalhos fixos da aba Controle ----------
     def pinned_target(shortcut_id: str) -> str:
@@ -273,6 +306,8 @@ def build_router(config: Config, services: Services, devices: DeviceRegistry,
 
     @router.get("/shortcuts/{shortcut_id}/icon")
     def shortcut_icon(shortcut_id: str):
-        return icon_response(services.launcher.icon_png(pinned_target(shortcut_id)))
+        pinned = services.shortcuts.get(shortcut_id)
+        name = pinned.name if pinned else None
+        return icon_response(services.launcher.icon_png(pinned_target(shortcut_id), name))
 
     return router
