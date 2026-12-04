@@ -1,6 +1,7 @@
 """Ícones: cache em disco, invalidação, falhas, concorrência, recorte e glifos genéricos de reserva."""
 import io
 import os
+import sys
 import threading
 import time
 
@@ -93,7 +94,9 @@ def test_concurrent_requests_extract_only_once(tmp_path, exe):
     assert out == [PNG] * 8 and len(ex.calls) == 1
 
 
-def test_targets_without_a_file_are_not_extracted(tmp_path):
+def test_targets_without_a_file_are_not_extracted(tmp_path, monkeypatch):
+    for var in ("APPDATA", "LOCALAPPDATA", "WINDIR"):   # o resultado não pode depender do que está instalado aqui
+        monkeypatch.setenv(var, str(tmp_path / "vazio"))
     ex = Extractor()
     launcher = make(tmp_path, ex)
     for target in ("spotify:", "ms-settings:", "https://www.google.com"):
@@ -132,23 +135,23 @@ def _img(size, box):
 
 
 def test_fit_crops_transparent_margin_of_a_jumbo_icon_and_limits_size():
-    out = icons._fit(_img(256, (16, 16, 240, 240)))   # ícone de 224 px dentro de uma tela de 256
+    out = icons.fit_logo(_img(256, (16, 16, 240, 240)))   # ícone de 224 px dentro de uma tela de 256
     assert out.size == (icons.MAX_SIDE, icons.MAX_SIDE)
 
 
 def test_fit_does_not_blow_up_small_legacy_icons():
-    out = icons._fit(_img(256, (112, 112, 144, 144)))  # só 32 px úteis no meio da tela de 256
+    out = icons.fit_logo(_img(256, (112, 112, 144, 144)))  # só 32 px úteis no meio da tela de 256
     assert out.size == (int(32 * icons.MAX_UPSCALE),) * 2
 
 
 def test_fit_centers_non_square_icons_on_a_square_canvas():
-    out = icons._fit(_img(256, (0, 100, 200, 140)))   # 200 x 40
+    out = icons.fit_logo(_img(256, (0, 100, 200, 140)))   # 200 x 40
     assert out.width == out.height and out.getpixel((out.width // 2, out.height // 2))[3] == 255
     assert out.getpixel((0, 0))[3] == 0
 
 
 def test_fit_rejects_fully_transparent_icon():
-    assert icons._fit(Image.new("RGBA", (64, 64), (0, 0, 0, 0))) is None
+    assert icons.fit_logo(Image.new("RGBA", (64, 64), (0, 0, 0, 0))) is None
 
 
 def test_icon_png_is_none_off_windows():
@@ -157,7 +160,7 @@ def test_icon_png_is_none_off_windows():
 
 def test_fit_result_is_a_small_png():
     out = io.BytesIO()
-    icons._fit(_img(256, (10, 10, 250, 250))).save(out, "PNG", optimize=True)
+    icons.fit_logo(_img(256, (10, 10, 250, 250))).save(out, "PNG", optimize=True)
     assert out.getvalue().startswith(b"\x89PNG") and len(out.getvalue()) < 4000
 
 
@@ -183,3 +186,78 @@ def test_app_kind_never_returns_anything_but_known_glyphs():
              "activity", "terminal"}
     for t in ("a:b", "C:\\a\\b", "x", "x.exe", "ftp://a", "\\\\srv\\share"):
         assert L.app_kind(t) in known
+
+
+# ---------- logos locais (brands/) e ícones de apps abertos por protocolo ----------
+def logo_png(path, size=(200, 100), color=(29, 185, 84, 255)):
+    Image.new("RGBA", size, color).save(path, "PNG")
+
+
+def make_with_brands(tmp_path, extractor, *dirs):
+    launcher = L.Launcher(cache_dir=tmp_path / "data", brand_dirs=list(dirs))
+    launcher._extract = extractor
+    return launcher
+
+
+@pytest.mark.parametrize("name,slug", [("Visual Studio Code", "visual-studio-code"), ("Câmera", "camera"),
+                                       ("  Bloco de Notas ", "bloco-de-notas"), ("VS Code", "vs-code"), ("", ""), (None, "")])
+def test_brand_slug(name, slug):
+    assert L.brand_slug(name) == slug
+
+
+def test_local_brand_logo_wins_over_the_extracted_icon(tmp_path, exe):
+    brands = tmp_path / "brands"
+    brands.mkdir()
+    logo_png(brands / "app.png")
+    ex = Extractor()
+    out = make_with_brands(tmp_path, ex, brands).icon_png(exe, "App")
+    img = Image.open(io.BytesIO(out))
+    assert img.format == "PNG" and img.size == (icons.MAX_SIDE, icons.MAX_SIDE) and ex.calls == []
+    assert img.getpixel((icons.MAX_SIDE // 2, icons.MAX_SIDE // 2))[:3] == (29, 185, 84)   # cor original preservada
+
+
+def test_brand_logo_keeps_proportions_and_is_centered(tmp_path):
+    brands = tmp_path / "brands"
+    brands.mkdir()
+    logo_png(brands / "wide.png", size=(256, 64))   # logo larga: não pode ser esticada
+    img = Image.open(io.BytesIO(make_with_brands(tmp_path, Extractor(), brands).brand_png("Wide")))
+    box = img.getchannel("A").getbbox()
+    assert box[2] - box[0] == icons.MAX_SIDE and (box[3] - box[1]) * 4 == pytest.approx(icons.MAX_SIDE, abs=4)
+    assert abs((box[1] + box[3]) / 2 - icons.MAX_SIDE / 2) <= 1
+
+
+def test_without_a_local_logo_the_extracted_icon_is_used(tmp_path, exe):
+    brands = tmp_path / "brands"
+    brands.mkdir()
+    ex = Extractor()
+    launcher = make_with_brands(tmp_path, ex, brands)
+    assert launcher.icon_png(exe, "Outro app") == PNG and launcher.icon_png(exe) == PNG
+
+
+def test_corrupt_brand_file_falls_back_to_the_extracted_icon(tmp_path, exe):
+    brands = tmp_path / "brands"
+    brands.mkdir()
+    (brands / "app.png").write_bytes(b"isto nao e um png")
+    assert make_with_brands(tmp_path, Extractor(), brands).icon_png(exe, "App") == PNG
+
+
+def test_user_brand_folder_has_priority_over_the_project_one(tmp_path):
+    user, project = tmp_path / "user", tmp_path / "project"
+    user.mkdir(), project.mkdir()
+    logo_png(project / "app.png", (128, 128), (255, 0, 0, 255))
+    logo_png(user / "app.png", (128, 128), (0, 0, 255, 255))
+    img = Image.open(io.BytesIO(make_with_brands(tmp_path, Extractor(), user, project).brand_png("App")))
+    assert img.getpixel((icons.MAX_SIDE // 2, icons.MAX_SIDE // 2))[:3] == (0, 0, 255)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="%VARIAVEIS% só são expandidas no Windows")
+def test_protocol_apps_use_their_known_executable_for_the_icon(tmp_path, monkeypatch):
+    exe = tmp_path / "Spotify" / "Spotify.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"MZ")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "vazio"))
+    ex = Extractor()
+    assert make(tmp_path, ex).icon_png("spotify:") == PNG and ex.calls == [str(exe)]
+    assert L.Launcher._resolve_path("https://www.google.com") is None
+    assert L.Launcher._resolve_path("protocolo-desconhecido:") is None

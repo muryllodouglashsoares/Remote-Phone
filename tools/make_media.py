@@ -54,7 +54,7 @@ with sync_playwright() as p:
     pg.click("#mute"); pg.wait_for_timeout(350); frames.append(to_img(pg.screenshot()))
     pg.click("#bri-down"); pg.click("#bri-down"); pg.wait_for_timeout(350); frames.append(to_img(pg.screenshot()))
     pg.click("#tab-apps"); pg.wait_for_selector("#tiles .tile"); pg.wait_for_timeout(500); frames.append(to_img(pg.screenshot()))
-    pg.fill("#apps-search", "cam"); pg.wait_for_timeout(400); frames.append(to_img(pg.screenshot()))
+    pg.click("#tiles .tile >> nth=1"); pg.wait_for_timeout(1300); frames.append(to_img(pg.screenshot()))  # o app usado sobe para "Mais utilizados"
     pg.click("#tab-desk"); pg.wait_for_timeout(500); frames.append(to_img(pg.screenshot()))
     gif(frames, "demo-controles.gif", scale=0.55)
 

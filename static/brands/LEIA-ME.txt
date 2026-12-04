@@ -1,0 +1,17 @@
+Logos oficiais locais (opcional)
+
+O Phone Remote usa, por padrão, o ícone real que o próprio Windows tem para cada app (extraído do executável
+instalado). Se algum app ficar com um ícone ruim ou genérico, coloque aqui a logo oficial dele em PNG (ou WebP),
+de preferência quadrada, com fundo transparente e pelo menos 128 x 128 px.
+
+Nome do arquivo = nome do app como aparece na aba Apps, em minúsculas, sem acentos e com hífens:
+  Visual Studio Code  ->  visual-studio-code.png
+  Google Chrome       ->  google-chrome.png
+  Bloco de Notas      ->  bloco-de-notas.png
+  VS Code (atalho)    ->  vs-code.png
+
+Esta pasta (dentro do projeto) vai junto no executável. Para uma lista só sua, sem mexer no projeto, use
+%APPDATA%\PhoneRemote\brands (tem prioridade sobre esta). A logo local sempre vence o ícone extraído.
+
+Use somente logos que você tenha direito de usar (siga as regras de marca de cada fabricante) e não
+altere cores nem proporções. Nada é baixado da internet.

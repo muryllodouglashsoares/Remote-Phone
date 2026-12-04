@@ -67,7 +67,8 @@
   });
 
   // ---------- faixa atual (consulta leve, só com a área Controle visível) ----------
-  var nowTimer, lastNow = "", coverId = "", coverUrl = "", coverSeq = 0;
+  var TL = PR.timeline, T = PR.tiles;
+  var nowTimer, lastNow = "", coverId = "", coverUrl = "", coverSeq = 0, appIconId = "";
   function setPlay(status) {
     var playing = status === "playing", known = status === "playing" || status === "paused" || status === "stopped";
     $("#ic-play").style.display = known && playing ? "none" : "";
@@ -93,27 +94,95 @@
       if (seq === coverSeq) showCover(URL.createObjectURL(blob));  // a faixa pode ter mudado durante o download
     }, function () { if (seq === coverSeq) { coverId = ""; showCover(""); } });
   }
+  // Logo do app que está tocando (só quando o notebook o reconhece no catálogo de apps).
+  function setAppIcon(id) {
+    id = id || "";
+    var img = $("#now-app-ic");
+    if (id === appIconId) return;
+    appIconId = id; img.hidden = true; img.removeAttribute("src");
+    if (!id) return;
+    T.icon("a", id, function (url) { if (appIconId === id && url) { img.src = url; img.hidden = false; } });
+  }
   function renderNow(n) {
     var card = $("#now");
-    if (!n.supported) { card.hidden = true; setCover(""); setPlay("unknown"); return; }
-    card.hidden = false;
+    card.hidden = !n.supported;
+    $("#control").classList.toggle("no-now", !n.supported);
+    if (!n.supported) { setCover(""); setAppIcon(""); setPlay("unknown"); return; }
     setCover(n.available ? n.cover : "");
     card.classList.toggle("idle", !n.available);
     $("#now-title").textContent = n.available ? (n.title || n.app || "Reproduzindo") : "Nada tocando";
-    $("#now-sub").textContent = n.available ? [n.artist, n.app].filter(Boolean).join(" · ") : "Abra um player no notebook";
+    $("#now-sub").textContent = n.available ? (n.artist || "") : "Abra um player no notebook";
+    var app = n.available && n.app ? n.app : "";
+    $("#now-app").hidden = !app;
+    $("#now-app-name").textContent = app;
+    setAppIcon(app ? n.app_id : "");
     setPlay(n.available ? n.status : "unknown");
   }
+
+  // ---------- barra de progresso ----------
+  var seekBox = $("#seek"), seekEl = $("#seek-bar"), curEl = $("#seek-cur"), durEl = $("#seek-dur");
+  var tl = null, dragging = false, guardUntil = 0, tickTimer, seekShown = false;
+  function paintSeek() {
+    if (!seekShown) return;
+    seekBox.classList.toggle("no-timeline", !tl);
+    seekEl.disabled = !tl || !tl.seekable;
+    if (!tl) {  // o player não informa duração/posição: barra indisponível, sem valores inventados
+      seekEl.max = 1; seekEl.value = 0; seekEl.style.setProperty("--p", "0%");
+      curEl.textContent = durEl.textContent = TL.fmt(null);
+      return;
+    }
+    if (+seekEl.max !== tl.dur) seekEl.max = tl.dur;
+    var pos = dragging ? +seekEl.value : TL.position(tl, Date.now());
+    if (!dragging) seekEl.value = pos;
+    curEl.textContent = TL.fmt(pos);
+    durEl.textContent = TL.fmt(tl.dur);
+    seekEl.style.setProperty("--p", (pos / tl.dur * 100).toFixed(2) + "%");
+  }
+  function seekLoop() {  // o relógio local só roda com a música tocando e a área Controle visível
+    clearInterval(tickTimer);
+    paintSeek();
+    if (tl && tl.playing && PR.view === "control" && !document.hidden && PR.conn.state() === "online") tickTimer = setInterval(paintSeek, 250);
+  }
+  function syncTimeline(n) {
+    seekShown = !!(n.supported && n.available);
+    seekBox.hidden = !seekShown;
+    if (!seekShown) { tl = null; clearInterval(tickTimer); return; }
+    var key = [n.app, n.title, n.artist, n.cover].join("|");
+    tl = TL.sync(tl, { key: key, timeline: n.timeline, playing: n.status === "playing" }, Date.now(), guardUntil);
+    seekLoop();
+  }
+  seekEl.addEventListener("input", function () {  // arrastando: mostra o tempo escolhido, sem enviar nada ainda
+    dragging = true; PR.buzz(4);
+    curEl.textContent = TL.fmt(+seekEl.value);
+    seekEl.style.setProperty("--p", (tl ? +seekEl.value / tl.dur * 100 : 0).toFixed(2) + "%");
+  });
+  seekEl.addEventListener("change", function () {  // soltou: envia a nova posição ao player
+    dragging = false;
+    if (!tl || !tl.seekable) { paintSeek(); return; }
+    var ms = Math.round(+seekEl.value), now = Date.now();
+    tl = TL.seeked(tl, ms, now); guardUntil = now + 1500;
+    seekLoop();
+    PR.conn.api("/nowplaying/seek", "POST", { position_ms: ms }).then(function () { setTimeout(pollNow, 700); },
+      function (e) { guardUntil = 0; PR.fail(e); pollNow(); });
+  });
+  function endDrag() { if (dragging) { dragging = false; paintSeek(); } }
+  seekEl.addEventListener("blur", endDrag);
+  seekEl.addEventListener("touchcancel", endDrag);
+
   function pollNow() {
     clearTimeout(nowTimer);
     if (PR.view !== "control" || PR.conn.state() !== "online" || document.hidden) return;
     PR.conn.api("/nowplaying").then(function (n) {
-      var key = JSON.stringify(n);
+      var view = {}, k;
+      for (k in n) if (k !== "timeline") view[k] = n[k];  // a posição muda a cada consulta: não refaz o resto da tela
+      var key = JSON.stringify(view);
       if (key !== lastNow) { lastNow = key; renderNow(n); }
+      syncTimeline(n);
     }, function () {}).then(function () { nowTimer = setTimeout(pollNow, 3000); });
   }
-  PR.on("view", pollNow);
-  PR.on("state", pollNow);
-  document.addEventListener("visibilitychange", pollNow);
+  PR.on("view", function () { pollNow(); seekLoop(); });
+  PR.on("state", function () { pollNow(); seekLoop(); });
+  document.addEventListener("visibilitychange", function () { pollNow(); seekLoop(); });
   PR.$$("[data-media]").forEach(function (b) { b.addEventListener("click", function () { setTimeout(pollNow, 500); }); });
 
   PR.on("status", function (s) {

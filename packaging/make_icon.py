@@ -1,10 +1,10 @@
 """Gera todos os tamanhos da logo a partir de packaging/logo-source.jpg (fundo preto, logo ao centro).
 
 Saídas:
-  static/icon-512.png, icon-192.png  ícone do PWA e da tela inicial do celular (margem de segurança)
   static/icon-256.png                recorte justo, cantos arredondados: bandeja do Windows e icon.ico
-  static/icon-64.png                 favicon da aba do navegador
   packaging/icon.ico                 ícone do executável e do instalador
+O favicon da página web e os ícones do PWA (favicon.ico/png, icon-192/512, maskable) NÃO são gerados aqui:
+veja packaging/make_favicon.py (fonte: packaging/favicon-source.png).
 Para trocar a logo, substitua logo-source.jpg e rode: python packaging/make_icon.py
 """
 from pathlib import Path
@@ -46,14 +46,11 @@ def rounded(img: Image.Image, radius: float = 0.22) -> Image.Image:
 def main() -> None:
     src = Image.open(SOURCE).convert("RGB")
     static = ROOT / "static"
-    for size in (512, 192):  # a logo fica dentro dos 80% centrais: nenhum recorte "maskable" a corta
-        square(src, 0.62, size).save(static / f"icon-{size}.png", optimize=True)
     tight = rounded(square(src, 0.86, 256))
     tight.save(static / "icon-256.png", optimize=True)
-    rounded(square(src, 0.86, 64)).save(static / "icon-64.png", optimize=True)
     sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
     tight.save(ROOT / "packaging" / "icon.ico", sizes=sizes)
-    print("logo gerada: static/icon-{512,192,256,64}.png e packaging/icon.ico")
+    print("logo gerada: static/icon-256.png e packaging/icon.ico")
 
 
 if __name__ == "__main__":

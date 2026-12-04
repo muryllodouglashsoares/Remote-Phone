@@ -11,7 +11,7 @@ from ctypes import wintypes
 SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SYSICONINDEX = 0x100, 0x0, 0x4000
 SHIL_JUMBO, ILD_TRANSPARENT = 4, 0x1
 DIB_RGB_COLORS, BI_RGB = 0, 0
-MAX_SIDE = 96          # px do PNG final (o painel mostra ~48 px CSS; 96 cobre telas 2x)
+MAX_SIDE = 128         # px do PNG final (o painel mostra ~40 px CSS; 128 cobre telas 3x)
 MAX_UPSCALE = 2.0      # ícones antigos de 32 px sobem no máximo 2x (64 px): mais que isso só borra
 
 
@@ -59,8 +59,9 @@ def _bitmap_bgra(gdi32, user32, hbitmap, width: int, height: int) -> bytes:
     return buf.raw
 
 
-def _fit(img):
-    """Recorta a margem transparente e ajusta a MAX_SIDE (ampliando no máx. MAX_UPSCALE), em tela quadrada."""
+def fit_logo(img):
+    """Recorta a margem transparente e ajusta a MAX_SIDE (ampliando no máx. MAX_UPSCALE), em tela quadrada.
+    Proporção preservada; a logo fica centralizada. Serve para ícones extraídos e para logos locais."""
     from PIL import Image
 
     box = img.getchannel("A").getbbox()
@@ -160,7 +161,7 @@ def icon_png(path: str) -> bytes | None:
             try:
                 hicon = getter(path)
                 img = _win.hicon_image(hicon) if hicon else None
-                img = _fit(img) if img is not None else None
+                img = fit_logo(img) if img is not None else None
             except Exception:
                 img = None  # a lista jumbo pode falhar em alguns sistemas: cai para o ícone de 32 px
             finally:

@@ -1,11 +1,14 @@
 """Abertura de aplicativos (maximizados e em primeiro plano), catálogo de apps instalados e ícones."""
 import hashlib
+import io
 import logging
 import os
+import re
 import shutil
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path, PureWindowsPath
 
 import psutil
@@ -30,13 +33,19 @@ ALWAYS_NEW = {"explorer.exe"}  # sempre em execução: abrir de novo cria uma ja
 START_GUARD = 4.0       # s: um segundo toque no mesmo app, enquanto ele ainda abre, não cria outra instância
 WATCH_TIMEOUT = 20.0    # s: quanto tempo esperar a janela de um app lento antes de desistir
 NO_ICON_RETRY = 600.0   # s: depois de uma falha, só tenta extrair o ícone de novo após este tempo
-ICON_DIR = "icons-v2"   # v2: ícones de até 96 px (a pasta antiga "icons" tinha 32 px e é ignorada)
+ICON_DIR = "icons-v3"   # v3: ícones de até 128 px (as pastas antigas "icons" e "icons-v2" são ignoradas)
+BRAND_EXTS = (".png", ".webp")
 
 # Glifo genérico (id do sprite static/icons.svg) para quando não há ícone real a extrair.
 _KIND_BY_EXE = {"explorer.exe": "folder", "calc.exe": "calculator", "notepad.exe": "file-text",
                 "taskmgr.exe": "activity", "cmd.exe": "terminal", "powershell.exe": "terminal",
                 "pwsh.exe": "terminal", "wt.exe": "terminal", "control.exe": "settings",
                 "msconfig.exe": "settings", "regedit.exe": "settings"}
+# Protocolos (spotify:, ms-settings:) não têm arquivo para extrair o ícone: usa-se o executável conhecido.
+_PROTOCOL_ICON_SOURCES = {
+    "spotify": (r"%APPDATA%\Spotify\Spotify.exe", r"%LOCALAPPDATA%\Microsoft\WindowsApps\Spotify.exe"),
+    "ms-settings": (r"%WINDIR%\ImmersiveControlPanel\SystemSettings.exe",),
+}
 _KIND_BY_SCHEME = {"spotify": "music", "mailto": "mail", "ms-settings": "settings"}
 
 
@@ -59,13 +68,23 @@ def app_kind(target: str) -> str:
     return "app-window"
 
 
+def brand_slug(name: str | None) -> str:
+    """"Visual Studio Code" -> "visual-studio-code" (nome do arquivo de uma logo local em brands/)."""
+    text = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
 def catalog_key(target: str) -> str:
     return hashlib.sha1(target.lower().encode("utf-8")).hexdigest()[:12]
 
 
 class Launcher:
-    def __init__(self, cache_dir: Path | None = None, manager=None, shell=None):
+    def __init__(self, cache_dir: Path | None = None, manager=None, shell=None, brand_dirs=None):
         self.cache_dir = Path(cache_dir) / ICON_DIR if cache_dir else None
+        # Logos oficiais guardadas localmente (têm prioridade sobre o ícone extraído): a pasta do usuário
+        # (%APPDATA%\PhoneRemote\brands) e a pasta static/brands do projeto. Nada é baixado da internet.
+        dirs = brand_dirs if brand_dirs is not None else self._default_brand_dirs(cache_dir)
+        self.brand_dirs = [Path(d) for d in dirs]
         self._catalog: list[dict] = []
         self._catalog_at = -1e9
         self._no_icon: dict[str, float] = {}
@@ -253,8 +272,43 @@ class Launcher:
         return [Path(r) / rel for r in roots if r and (Path(r) / rel).is_dir()]
 
     # ---------- ícones ----------
-    def icon_png(self, target: str) -> bytes | None:
-        """PNG do ícone real do alvo (cache em disco quando possível); None se não houver ícone extraível."""
+    @staticmethod
+    def _default_brand_dirs(cache_dir) -> list[Path]:
+        from agent.paths import static_dir
+        dirs = [Path(cache_dir) / "brands"] if cache_dir else []
+        return [*dirs, static_dir() / "brands"]
+
+    def brand_png(self, name: str | None) -> bytes | None:
+        """Logo local (brands/<nome-do-app>.png) normalizada: recortada, centralizada, até MAX_SIDE px."""
+        slug = brand_slug(name)
+        if not slug:
+            return None
+        for folder in self.brand_dirs:
+            for ext in BRAND_EXTS:
+                path = folder / f"{slug}{ext}"
+                try:
+                    if not path.is_file():
+                        continue
+                    from PIL import Image
+
+                    from agent.services.icons import fit_logo
+                    with Image.open(path) as img:
+                        fitted = fit_logo(img.convert("RGBA"))
+                    if fitted is None:
+                        continue
+                    out = io.BytesIO()
+                    fitted.save(out, "PNG", optimize=True)
+                    return out.getvalue()
+                except Exception as exc:  # imagem corrompida: cai para o ícone do executável
+                    log.info("Logo local ignorada (%s): %r", path.name, exc)
+        return None
+
+    def icon_png(self, target: str, name: str | None = None) -> bytes | None:
+        """PNG do logo do alvo: primeiro a logo local (brands/), depois o ícone real extraído do executável
+        (cache em disco quando possível). None se não houver nenhum: o painel usa o glifo genérico."""
+        brand = self.brand_png(name)
+        if brand is not None:
+            return brand
         key = catalog_key(target)
         cached = self.cache_dir / f"{key}.png" if self.cache_dir else None
         data = self._read_cache(cached, target)
@@ -318,8 +372,14 @@ class Launcher:
     @staticmethod
     def _resolve_path(target: str) -> str | None:
         low = target.lower()
-        if low.startswith(("http://", "https://")) or (low.endswith(":") and "\\" not in low):
-            return None  # URL ou protocolo (spotify:, ms-settings:): sem arquivo para extrair
+        if low.startswith(("http://", "https://")):
+            return None  # site: sem arquivo para extrair
+        if low.endswith(":") and "\\" not in low:  # protocolo (spotify:, ms-settings:): usa o exe conhecido
+            for template in _PROTOCOL_ICON_SOURCES.get(low[:-1], ()):
+                candidate = os.path.expandvars(template)
+                if "%" not in candidate and Path(candidate).is_file():
+                    return candidate
+            return None
         if Path(target).exists():
             return target
         return shutil.which(target)

@@ -49,6 +49,13 @@ class FakeMedia:
     async def now_playing(self):
         return getattr(self, "playing", {"supported": True, "available": False})
 
+    async def seek(self, position_ms):
+        error = getattr(self, "seek_error", None)
+        if error:
+            raise error
+        self.seeked = [*getattr(self, "seeked", []), position_ms]
+        return position_ms
+
     def cover(self):
         return getattr(self, "cover_data", None)  # (bytes, mime) ou None
 
@@ -78,7 +85,7 @@ class FakeLauncher:
     def catalog(self):
         return [dict(c) for c in self.CATALOG]
 
-    def icon_png(self, target):
+    def icon_png(self, target, name=None):
         return PNG if target in ("explorer.exe", "C:\\Windows\\notepad.exe") else None
 
     def open(self, target):
