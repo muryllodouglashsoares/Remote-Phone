@@ -65,6 +65,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .hint,.empty-card{color:var(--muted);font-size:14px}
 
 /* ---- controle ---- */
+/* Ordem: capa -> barra de progresso (logo abaixo) -> título/artista/app -> reprodução -> volume -> brilho -> atalhos.
+   Esta é a base (rola se faltar altura). O bloco "@supports (width:1cqw)" no fim do arquivo distribui tudo
+   pela altura REAL da área (sem rolagem); navegadores sem container queries ficam com esta versão. */
 .control{--cover:min(100%,43vh);display:grid;grid-template-columns:100%;grid-gap:10px}
 .player{display:flex;flex-direction:column;width:var(--cover);margin:0 auto}
 .now{display:flex;flex-direction:column}
@@ -73,18 +76,19 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .now-art .ic{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px}
 .now-art.has-cover .ic{display:none}
 .now-art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;animation:ic-in .18s ease-out}
-.now-text{min-width:0;padding:10px 2px 0}
-.now-title{font-size:17px;font-weight:650;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.now-sub{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+/* título na primeira linha; artista e app na segunda (lado a lado, economiza altura) */
+.now-text{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-column-gap:10px;align-items:center;min-width:0;padding:6px 2px 0}
+.now-title{grid-column:1 / -1;font-size:16px;font-weight:650;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.now-sub{grid-column:1;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .now-sub:empty{display:none}
-.now-app{display:flex;align-items:center;min-width:0;margin-top:5px;font-size:12px;font-weight:550;color:var(--muted)}
+.now-app{grid-column:2;display:flex;align-items:center;min-width:0;max-width:42vw;margin-top:1px;font-size:12px;font-weight:550;color:var(--muted)}
 .now-app img{width:16px;height:16px;object-fit:contain;margin-right:6px;flex:none}
 .now-app span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .now.idle .now-title{color:var(--muted);font-weight:550}
-.player-ctrl{margin-top:6px}
+.media{margin-top:8px}
 
 /* barra de progresso da música: vermelho = já tocado, cinza = restante */
-.seek{display:flex;align-items:center}
+.seek{display:flex;align-items:center;margin-top:4px}
 .seek-t{flex:none;min-width:36px;font-size:11.5px;font-weight:550;color:var(--muted);font-variant-numeric:tabular-nums}
 .seek-t:last-child{text-align:right}
 .seek input[type=range]{height:30px;margin:0 6px}
@@ -98,7 +102,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .seek input[type=range]:disabled::-moz-range-thumb{width:0;height:0;border:0}
 .seek.no-timeline input[type=range]::-webkit-slider-runnable-track{background:var(--s3)}
 
-.media{display:grid;grid-template-columns:1fr 1.7fr 1fr;grid-gap:10px;margin-top:4px}
+.media{display:grid;grid-template-columns:1fr 1.7fr 1fr;grid-gap:10px}
 .media .btn{min-height:52px}
 .media .btn.play .ic{width:28px;height:28px}
 .slider-head{display:flex;align-items:center}
@@ -129,10 +133,6 @@ input[type=range]:disabled{opacity:.4}
 .tile.ok{background:var(--accent);border-color:var(--accent)}
 .tiles.is-offline .tile{opacity:.5}
 .tile.off{opacity:.45}
-/* atalhos fixos: grade centralizada (no modo paisagem ocupa a largura toda, abaixo dos controles) */
-.pinned{display:flex;flex-wrap:wrap;justify-content:center;grid-column:1 / -1;grid-gap:8px}
-.pinned .tile{width:88px}
-.pinned .tile-ic.generic{color:var(--text);border-style:solid;border-color:var(--line)}
 .tile-ic{width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--s2);overflow:hidden;flex:none}
 /* logo real do app: sem placa por trás, cores e proporções preservadas, mesma área visual para todos */
 .tile-ic.real{background:transparent;overflow:visible}
@@ -240,26 +240,7 @@ input[type=range]:disabled{opacity:.4}
   .tab{min-height:0}
   .tab[aria-selected=true]::before{top:25%;bottom:25%;left:0;right:auto;width:2px;height:auto;border-radius:0 2px 2px 0}
   .toast{bottom:16px;left:92px}
-  .control{grid-template-columns:1fr 1fr;grid-auto-rows:min-content;grid-gap:10px;align-items:start}
-  .player{grid-column:1;grid-row:1 / span 3;--cover:min(100%,50vh)}
-  .control>.slider-card,.control>.empty-card{grid-column:2}
   .top{padding-top:6px}
-}
-/* celular deitado (pouca altura): capa à esquerda, título/barra/controles/volume/brilho empilhados à direita */
-@media (orientation:landscape) and (min-width:560px) and (max-height:430px){
-  .control{--cs:clamp(110px,calc(100vh - 92px),min(44vw,330px));grid-template-columns:var(--cs) minmax(0,1fr);grid-column-gap:14px;
-    grid-template-rows:repeat(5,min-content)}
-  .player,.now,.player-ctrl{display:contents}
-  .now-art{grid-column:1;grid-row:1 / 6;align-self:start}
-  .now-text{grid-column:2;grid-row:1;padding-top:0}
-  .seek{grid-column:2;grid-row:2}
-  .media{grid-column:2;grid-row:3;margin-top:0}
-  .media .btn{min-height:44px}
-  .control>#vol-card,.control>#vol-off{grid-column:2;grid-row:4}
-  .control>#bri-card{grid-column:2;grid-row:5}
-  .control.no-now{grid-template-columns:minmax(0,1fr)}
-  .control.no-now .now-art{display:none}
-  .control.no-now .seek,.control.no-now .media,.control.no-now .slider-card,.control.no-now .empty-card{grid-column:1}
 }
 @media (orientation:landscape) and (max-height:430px){
   .pomo{display:grid;grid-template-columns:auto minmax(0,1fr);grid-column-gap:12px;align-items:center;justify-items:center;padding:12px}
@@ -273,7 +254,7 @@ input[type=range]:disabled{opacity:.4}
   .pomo-opts{grid-column:2;grid-row:3;margin-top:6px}
   .pomo-foot{grid-column:2;grid-row:4;margin-top:0}
   .clock{font-size:28vh}.date{font-size:15px}
-  .card{padding:10px}.value{font-size:24px}.slider-row{margin-top:0}input[type=range]{height:34px}
+  .card{padding:10px}.value{font-size:24px}.slider-row{margin-top:0}
   .top{padding:3px 14px 2px}
 }
 @media (orientation:landscape) and (min-width:560px){
@@ -300,15 +281,93 @@ input[type=range]:disabled{opacity:.4}
 .kiosk .tab .ic{margin-bottom:1px}
 .kiosk .tab span{font-size:11px}
 .kiosk .card{padding:10px}
-.kiosk .control{grid-gap:8px;--cover:min(100%,50vh)}
+.kiosk .control{--cover:min(100%,50vh)}
 .kiosk .desk-grid{row-gap:clamp(10px,3vh,28px)}
 .kiosk .media .btn{min-height:48px}
 .kiosk .apps-head{margin:0 0 6px}
 .kiosk .tiles{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
 @media (min-width:480px){.kiosk .tiles{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}}
 .kiosk .tile{min-height:78px}
-@media (orientation:landscape) and (min-width:560px) and (max-height:430px){.kiosk .control{--cs:clamp(110px,calc(100vh - 70px),min(44vw,340px))}}
 @media (orientation:portrait){.kiosk .toast{bottom:calc(56px + var(--sb))}}
+
+/* ---- atalhos fixos da aba Controle: uma única linha (os 6 sempre visíveis), logo abaixo do brilho ---- */
+.control .pinned{--ti:clamp(30px,10.5vw,42px);display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  grid-gap:clamp(3px,1vw,8px);width:100%;max-width:560px;margin-left:auto;margin-right:auto}
+.control .pinned .tile{min-width:0;min-height:0;padding:7px 0 6px;content-visibility:visible}
+.pinned .tile-ic{width:var(--ti);height:var(--ti)}
+.pinned .tile-ic img{width:calc(var(--ti) - 4px);height:calc(var(--ti) - 4px)}
+.pinned .tile-ic.generic .ic{width:54%;height:54%}
+.pinned .tile-ic.generic{color:var(--text);border-style:solid;border-color:var(--line)}
+.pinned .tile-name{margin-top:5px;font-size:clamp(10px,2.9vw,11.5px);letter-spacing:-.02em}
+@supports (width:1cqw){.pinned .tile-name{font-size:clamp(10px,3.2cqw,11.5px)}}
+
+/* ---- Controle sem rolagem ----
+   Tudo é dimensionado pela altura REAL da área (#view-control é um container de tamanho), nunca por vh/dvh: a barra do
+   navegador, as safe areas, o modo painel e a orientação já estão refletidos nessa altura. A capa recebe o que sobra
+   (quadrada, no maior tamanho que cabe); os demais blocos têm altura própria. Se a tela for pequena demais para o
+   mínimo (capa de 88 px), a área rola em vez de cortar/esconder algo. */
+@supports (width:1cqw){
+  #view-control{container:ctl / size;padding-top:2px;padding-bottom:8px}
+  .control{--gap:clamp(6px,1.6cqh,12px);display:flex;flex-direction:column;gap:0;min-height:100%}
+  .control>*{flex:none}
+  .control>*+*,.player>*+*{margin-top:var(--gap)}
+  .control>.player{flex:1 1 0;width:auto;margin-left:0;margin-right:0}
+  .player>.media{flex:none}
+  .now{flex:1 1 0;width:100%}
+  .now-slot{flex:1 1 0;min-height:88px;container-type:size;display:flex;align-items:flex-end;justify-content:center}  /* capa rente à barra de progresso */
+  .now-art{flex:none;width:min(100cqw,100cqh);height:min(100cqw,100cqh);padding:0;margin:0}
+  .now-art .ic{top:35%;left:35%;width:30%;height:30%;margin:0}
+  .now-title{-webkit-line-clamp:1}
+  .seek{margin-top:2px}
+  .now-text{padding-top:2px}
+  .control .media{grid-gap:clamp(8px,2.4cqw,12px)}
+  .control .media .btn{min-height:clamp(44px,7.5cqh,56px)}
+  .control .slider-card{padding:clamp(6px,1.4cqh,10px) 10px}
+  .control .slider-card .slider-row{margin-top:0}
+  .control .pinned{--ti:clamp(28px,11cqw,42px);container-type:inline-size}
+  .control.no-now{justify-content:center}
+  .control.no-now>.player{flex:none}
+
+  /* altura curta (retrato < 600 px de área útil; paisagem < 300 px): volume e brilho viram uma linha só
+     [ícone][−][barra][+][valor]; o ícone identifica o controle e a barra segue com o rótulo acessível */
+  @container ctl (max-aspect-ratio:1/1) and (max-height:600px), (min-aspect-ratio:1/1) and (max-height:330px){
+    .control .slider-card{display:grid;grid-template-columns:40px 40px minmax(0,1fr) 40px auto;grid-column-gap:4px;align-items:center;padding:5px 8px}
+    .slider-card .slider-head,.slider-card .slider-row{display:contents}
+    .slider-card .slider-head>*,.slider-card .slider-row>*{grid-row:1}
+    .slider-card .label{display:none}
+    .slider-card .icon-btn,.slider-card .icon-static{grid-column:1}
+    #vol-down,#bri-down{grid-column:2}
+    .slider-card input[type=range]{grid-column:3;margin:0 2px;height:40px}
+    #vol-up,#bri-up{grid-column:4}
+    .slider-card .value{grid-column:5;min-width:50px;text-align:right;font-size:20px}
+    .slider-card .icon-btn::after{top:-2px;right:-2px;bottom:-2px;left:-2px}
+  }
+
+  /* retrato: a capa nunca passa da largura; a folga vertical (telas altas) fica em volta do bloco capa+barra+título,
+     de modo que a barra continue colada na capa */
+  @container ctl (max-aspect-ratio:1/1){
+    .now-slot{max-height:100cqw}
+    .now{justify-content:center}
+  }
+
+  /* paisagem: coluna da esquerda = capa + barra + título; coluna da direita = reprodução, volume, brilho, atalhos */
+  @media (orientation:landscape) and (min-width:560px){
+    .control{display:grid;grid-template-columns:minmax(0,1fr) minmax(min(100%,320px),1fr);grid-column-gap:14px;grid-row-gap:var(--gap);
+      grid-template-rows:1fr repeat(4,auto) 1fr;align-items:center}
+    .control>*+*,.player>*+*{margin-top:0}
+    .player{display:contents}
+    .now{grid-column:1;grid-row:1 / -1;align-self:stretch;justify-content:center}
+    .player>.media,.control>.slider-card,.control>.empty-card,.control>.pinned{grid-column:2}
+    .player>.media{grid-row:2}
+    .control>#vol-card,.control>#vol-off{grid-row:3}
+    .control>#bri-card{grid-row:4}
+    .control>.pinned{grid-row:5}
+    .control .media .btn{min-height:clamp(40px,12cqh,52px)}
+    .control .pinned{grid-gap:4px}
+    .control.no-now{grid-template-columns:minmax(0,1fr);grid-template-rows:none;align-content:center;max-width:560px;margin:0 auto}
+    .control.no-now>*,.control.no-now .media{grid-column:1;grid-row:auto}
+  }
+}
 
 @media (min-width:900px){.view{padding:8px 32px 24px}.control{max-width:1000px;margin:0 auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.skeleton{opacity:1}}

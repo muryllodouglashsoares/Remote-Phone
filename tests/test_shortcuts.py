@@ -130,7 +130,7 @@ def test_launch_failure_does_not_leak_paths(client, services):
 
 
 def test_shortcut_icon(client, services):
-    services.launcher.icon_png = lambda target: PNG if target.endswith("Code.lnk") else None
+    services.launcher.icon_png = lambda target, name=None: PNG if target.endswith("Code.lnk") else None
     res = client.get("/api/shortcuts/vscode/icon")
     assert res.status_code == 200 and res.content == PNG and res.headers["content-type"] == "image/png"
     assert client.get("/api/shortcuts/github/icon").status_code == 404   # site: glifo genérico

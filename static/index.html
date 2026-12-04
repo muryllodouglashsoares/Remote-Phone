@@ -29,29 +29,27 @@
 
   <main>
     <section class="view" id="view-control" role="tabpanel" aria-labelledby="tab-control">
-      <div class="control" id="control">
+      <div class="control no-now" id="control">
         <div class="player" id="player">
-          <div class="now" id="now" hidden aria-live="polite">
-            <span class="now-art" id="now-art"><svg class="ic"><use href="/icons.svg#i-music"/></svg><img id="now-cover" alt="Capa do álbum" hidden></span>
-            <div class="now-text">
-              <div class="now-title" id="now-title"></div>
-              <div class="now-sub" id="now-sub"></div>
-              <div class="now-app" id="now-app" hidden><img id="now-app-ic" alt="" hidden><span id="now-app-name"></span></div>
-            </div>
-          </div>
-          <div class="player-ctrl">
+          <div class="now" id="now" hidden>
+            <div class="now-slot"><span class="now-art" id="now-art"><svg class="ic"><use href="/icons.svg#i-music"/></svg><img id="now-cover" alt="Capa do álbum" hidden></span></div>
             <div class="seek" id="seek" hidden>
               <time class="seek-t" id="seek-cur">0:00</time>
               <input type="range" id="seek-bar" min="0" max="1" step="1" value="0" aria-label="Posição da música" disabled>
               <time class="seek-t" id="seek-dur">0:00</time>
             </div>
-            <div class="media" id="media-card" aria-label="Reprodução">
-              <button class="btn" data-media="previous" aria-label="Faixa anterior"><svg class="ic fill"><use href="/icons.svg#i-skip-back"/></svg></button>
-              <button class="btn play" data-media="play_pause" id="play" aria-label="Tocar ou pausar">
-                <svg class="ic fill" id="ic-play"><use href="/icons.svg#i-play"/></svg><svg class="ic fill" id="ic-pause"><use href="/icons.svg#i-pause"/></svg>
-              </button>
-              <button class="btn" data-media="next" aria-label="Próxima faixa"><svg class="ic fill"><use href="/icons.svg#i-skip-forward"/></svg></button>
+            <div class="now-text" aria-live="polite">
+              <div class="now-title" id="now-title"></div>
+              <div class="now-sub" id="now-sub"></div>
+              <div class="now-app" id="now-app" hidden><img id="now-app-ic" alt="" hidden><span id="now-app-name"></span></div>
             </div>
+          </div>
+          <div class="media" id="media-card" aria-label="Reprodução">
+            <button class="btn" data-media="previous" aria-label="Faixa anterior"><svg class="ic fill"><use href="/icons.svg#i-skip-back"/></svg></button>
+            <button class="btn play" data-media="play_pause" id="play" aria-label="Tocar ou pausar">
+              <svg class="ic fill" id="ic-play"><use href="/icons.svg#i-play"/></svg><svg class="ic fill" id="ic-pause"><use href="/icons.svg#i-pause"/></svg>
+            </button>
+            <button class="btn" data-media="next" aria-label="Próxima faixa"><svg class="ic fill"><use href="/icons.svg#i-skip-forward"/></svg></button>
           </div>
         </div>
 

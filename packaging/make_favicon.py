@@ -9,7 +9,8 @@ Saídas (todas em static/):
 NÃO gera o ícone da bandeja (static/icon-256.png) nem packaging/icon.ico (executável/instalador):
 esses seguem em packaging/make_icon.py. Para trocar a arte: substitua favicon-source.png e rode
     python packaging/make_favicon.py
-Depois troque o "?v=" dos links em static/index.html, static/pair.html e static/manifest.json (cache do navegador).
+Depois troque o "?v=" dos links em static/index.html, static/pair.html e static/manifest.json
+(cache do navegador).
 """
 from pathlib import Path
 
