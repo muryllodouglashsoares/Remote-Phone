@@ -112,7 +112,7 @@ def test_no_extractor_off_windows_returns_none(tmp_path, exe, monkeypatch):
 def test_warm_icons_fills_cache_in_background(tmp_path, exe):
     ex = Extractor()
     launcher = make(tmp_path, ex)
-    launcher.warm_icons([exe, "spotify:"])
+    launcher.warm_icons([exe, "https://www.google.com"])  # site: sem arquivo, não é extraído
     for _ in range(100):
         if ex.calls:
             break
