@@ -33,7 +33,7 @@ ALWAYS_NEW = {"explorer.exe"}  # sempre em execução: abrir de novo cria uma ja
 START_GUARD = 4.0       # s: um segundo toque no mesmo app, enquanto ele ainda abre, não cria outra instância
 WATCH_TIMEOUT = 20.0    # s: quanto tempo esperar a janela de um app lento antes de desistir
 NO_ICON_RETRY = 600.0   # s: depois de uma falha, só tenta extrair o ícone de novo após este tempo
-ICON_DIR = "icons-v3"   # v3: ícones de até 128 px (as pastas antigas "icons" e "icons-v2" são ignoradas)
+ICON_DIR = "icons-v4"   # v4: ícones de apps da Store via AppsFolder (as pastas antigas guardam o genérico)
 BRAND_EXTS = (".png", ".webp")
 
 # Glifo genérico (id do sprite static/icons.svg) para quando não há ícone real a extrair.
@@ -42,8 +42,12 @@ _KIND_BY_EXE = {"explorer.exe": "folder", "calc.exe": "calculator", "notepad.exe
                 "pwsh.exe": "terminal", "wt.exe": "terminal", "control.exe": "settings",
                 "msconfig.exe": "settings", "regedit.exe": "settings"}
 # Protocolos (spotify:, ms-settings:) não têm arquivo para extrair o ícone: usa-se o executável conhecido.
+# O atalho WindowsApps\Spotify.exe (Microsoft Store) só tem o ícone genérico do Windows: para a Store
+# usa-se o item do shell do app (AppsFolder\<AUMID>), que traz o logo real do pacote.
+_STORE_ICON_PREFIX = "shell:AppsFolder\\"
 _PROTOCOL_ICON_SOURCES = {
-    "spotify": (r"%APPDATA%\Spotify\Spotify.exe", r"%LOCALAPPDATA%\Microsoft\WindowsApps\Spotify.exe"),
+    "spotify": (r"%APPDATA%\Spotify\Spotify.exe",
+                _STORE_ICON_PREFIX + r"SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
     "ms-settings": (r"%WINDIR%\ImmersiveControlPanel\SystemSettings.exe",),
 }
 _KIND_BY_SCHEME = {"spotify": "music", "mailto": "mail", "ms-settings": "settings"}
@@ -375,11 +379,15 @@ class Launcher:
         if low.startswith(("http://", "https://")):
             return None  # site: sem arquivo para extrair
         if low.endswith(":") and "\\" not in low:  # protocolo (spotify:, ms-settings:): usa o exe conhecido
-            for template in _PROTOCOL_ICON_SOURCES.get(low[:-1], ()):
+            sources = _PROTOCOL_ICON_SOURCES.get(low[:-1], ())
+            for template in sources:
                 candidate = os.path.expandvars(template)
-                if "%" not in candidate and Path(candidate).is_file():
+                if "%" not in candidate and not candidate.startswith("shell:") and Path(candidate).is_file():
                     return candidate
-            return None
+            # app da Store: item do shell (o extrator devolve None se o app não estiver instalado)
+            if sys.platform != "win32":
+                return None
+            return next((t for t in sources if t.startswith("shell:")), None)
         if Path(target).exists():
             return target
         return shutil.which(target)

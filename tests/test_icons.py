@@ -99,7 +99,7 @@ def test_targets_without_a_file_are_not_extracted(tmp_path, monkeypatch):
         monkeypatch.setenv(var, str(tmp_path / "vazio"))
     ex = Extractor()
     launcher = make(tmp_path, ex)
-    for target in ("spotify:", "ms-settings:", "https://www.google.com"):
+    for target in ("ms-settings:", "https://www.google.com"):
         assert launcher.icon_png(target) is None
     assert ex.calls == []  # URL e protocolos: sem arquivo; o painel usa o glifo genérico
 
@@ -261,3 +261,18 @@ def test_protocol_apps_use_their_known_executable_for_the_icon(tmp_path, monkeyp
     assert make(tmp_path, ex).icon_png("spotify:") == PNG and ex.calls == [str(exe)]
     assert L.Launcher._resolve_path("https://www.google.com") is None
     assert L.Launcher._resolve_path("protocolo-desconhecido:") is None
+
+
+def test_spotify_store_app_uses_its_shell_item_not_the_generic_alias_icon(tmp_path, monkeypatch):
+    """Spotify da Microsoft Store: sem %APPDATA%\\Spotify, o ícone vem do item AppsFolder (logo real)."""
+    monkeypatch.setattr(L.sys, "platform", "win32")
+    for var in ("APPDATA", "LOCALAPPDATA", "WINDIR"):
+        monkeypatch.setenv(var, str(tmp_path / "vazio"))
+    path = L.Launcher._resolve_path("spotify:")
+    assert path and path.startswith("shell:AppsFolder\\") and "SpotifyMusic" in path
+    assert "WindowsApps" not in str(L._PROTOCOL_ICON_SOURCES["spotify"])
+    assert L.Launcher._resolve_path("ms-settings:") is None
+
+
+def test_shell_items_are_not_treated_as_files_off_windows():
+    assert icons.icon_png("shell:AppsFolder\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") is None

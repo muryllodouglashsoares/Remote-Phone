@@ -4,6 +4,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamen
 
 ## [Não lançado]
 ### Corrigido
+- **Ícone do Spotify genérico** (atalho da aba Controle e logo do player): na versão da Microsoft Store o Spotify só tinha o atalho `WindowsApps\Spotify.exe`, cujo ícone é o do Windows. O ícone agora vem do item do shell do app (`shell:AppsFolder\<AUMID>`, logo real do pacote); a instalação clássica (`%APPDATA%\Spotify`) continua tendo prioridade. Cache em `icons-v4` (o `icons-v3` guardava o ícone genérico e deixa de ser usado).
 - **Ícones sem símbolo** (botões só com o fundo): o sprite `static/icons.svg`, referenciado por todo `<use href="/icons.svg#i-…">`, não estava no projeto (é gerado por `tools/build_sprite.py`). Sprite regenerado com os 56 ícones usados; novos testes garantem que o arquivo existe, é servido como `image/svg+xml` e que todo id citado no HTML/JS (e os glifos genéricos de `app_kind` e dos atalhos fixos) existe nele.
 
 ### Alterado

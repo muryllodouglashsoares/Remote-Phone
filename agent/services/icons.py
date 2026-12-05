@@ -8,7 +8,8 @@ import io
 import sys
 from ctypes import wintypes
 
-SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SYSICONINDEX = 0x100, 0x0, 0x4000
+SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SYSICONINDEX, SHGFI_PIDL = 0x100, 0x0, 0x4000, 0x8
+SHELL_PREFIX = "shell:"  # item do shell (shell:AppsFolder\\<AUMID>, apps da Microsoft Store), não um arquivo
 SHIL_JUMBO, ILD_TRANSPARENT = 4, 0x1
 DIB_RGB_COLORS, BI_RGB = 0, 0
 MAX_SIDE = 128         # px do PNG final (o painel mostra ~40 px CSS; 128 cobre telas 3x)
@@ -85,9 +86,14 @@ class _Win:
         dll = ctypes.windll
         self.shell32, self.user32, self.gdi32 = dll.shell32, dll.user32, dll.gdi32
         self.ole32, self.comctl32 = dll.ole32, dll.comctl32
-        self.shell32.SHGetFileInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(SHFILEINFOW),
+        self.shell32.SHGetFileInfoW.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(SHFILEINFOW),
                                                 wintypes.UINT, wintypes.UINT]
         self.shell32.SHGetFileInfoW.restype = ctypes.c_size_t
+        self.shell32.SHParseDisplayName.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p,
+                                                    ctypes.POINTER(ctypes.c_void_p), wintypes.ULONG,
+                                                    ctypes.POINTER(wintypes.ULONG)]
+        self.shell32.SHParseDisplayName.restype = ctypes.c_long
+        self.ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
         self.shell32.SHGetImageList.argtypes = [ctypes.c_int, ctypes.POINTER(GUID),
                                                 ctypes.POINTER(ctypes.c_void_p)]
         self.shell32.SHGetImageList.restype = ctypes.c_long
@@ -102,11 +108,26 @@ class _Win:
                                          ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
         self.gdi32.DeleteObject.argtypes = [wintypes.HANDLE]
 
-    def jumbo_hicon(self, path: str):
-        """HICON de até 256 px pela lista de imagens do sistema; None se indisponível."""
+    def _file_info(self, path: str, flags: int):
+        """SHGetFileInfoW de um arquivo ou de um item do shell (shell:AppsFolder\\...). Devolve (ok, info)."""
         sfi = SHFILEINFOW()
         size = ctypes.sizeof(sfi)
-        if not self.shell32.SHGetFileInfoW(path, 0, ctypes.byref(sfi), size, SHGFI_SYSICONINDEX):
+        if not path.lower().startswith(SHELL_PREFIX):
+            return bool(self.shell32.SHGetFileInfoW(ctypes.cast(ctypes.c_wchar_p(path), ctypes.c_void_p),
+                                                    0, ctypes.byref(sfi), size, flags)), sfi
+        pidl = ctypes.c_void_p()
+        if self.shell32.SHParseDisplayName(path, None, ctypes.byref(pidl), 0, None) != 0 or not pidl.value:
+            return False, sfi
+        try:
+            ok = self.shell32.SHGetFileInfoW(pidl, 0, ctypes.byref(sfi), size, flags | SHGFI_PIDL)
+            return bool(ok), sfi
+        finally:
+            self.ole32.CoTaskMemFree(pidl)
+
+    def jumbo_hicon(self, path: str):
+        """HICON de até 256 px pela lista de imagens do sistema; None se indisponível."""
+        ok, sfi = self._file_info(path, SHGFI_SYSICONINDEX)
+        if not ok:
             return None
         himl = ctypes.c_void_p()
         if self.shell32.SHGetImageList(SHIL_JUMBO, ctypes.byref(IID_IImageList), ctypes.byref(himl)) != 0:
@@ -115,9 +136,7 @@ class _Win:
 
     def large_hicon(self, path: str):
         """HICON grande (32 px) do shell: alternativa quando a lista jumbo não está disponível."""
-        sfi = SHFILEINFOW()
-        ok = self.shell32.SHGetFileInfoW(path, 0, ctypes.byref(sfi), ctypes.sizeof(sfi),
-                                         SHGFI_ICON | SHGFI_LARGEICON)
+        ok, sfi = self._file_info(path, SHGFI_ICON | SHGFI_LARGEICON)
         return sfi.hIcon if ok and sfi.hIcon else None
 
     def hicon_image(self, hicon):
