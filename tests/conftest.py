@@ -1,3 +1,4 @@
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -19,10 +20,20 @@ def config(tmp_path):
 @pytest.fixture
 def services():
     launcher = fakes.FakeLauncher()
-    # Nada de disco real: sem isso o resultado dependeria do que está instalado na máquina (ex.: Firefox no runner do CI)
+
+    # Nada de disco real: sem isso o resultado dependeria do que está instalado
+    # na máquina (ex.: Firefox no runner do CI).
     shortcuts = PinnedShortcuts(launcher, exists=lambda path: False)
-    return Services(audio=fakes.FakeAudio(), display=fakes.FakeDisplay(), media=fakes.FakeMedia(),
-                    launcher=launcher, system=fakes.FakeSystem(), slides=fakes.FakeSlides(), shortcuts=shortcuts)
+
+    return Services(
+        audio=fakes.FakeAudio(),
+        display=fakes.FakeDisplay(),
+        media=fakes.FakeMedia(),
+        launcher=launcher,
+        system=fakes.FakeSystem(),
+        slides=fakes.FakeSlides(),
+        shortcuts=shortcuts,
+    )
 
 
 @pytest.fixture
@@ -33,7 +44,11 @@ def app(config, services):
 @pytest.fixture
 def client(app, config):
     """Cliente na rede local, já com o token correto."""
-    with TestClient(app, client=LAN, headers={"X-Token": config.token}) as c:
+    with TestClient(
+        app,
+        client=LAN,
+        headers={"X-Token": config.token}
+    ) as c:
         yield c
 
 

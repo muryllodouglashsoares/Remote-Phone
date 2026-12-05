@@ -3,6 +3,11 @@
 Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
+### Corrigido
+- **Ícones sem símbolo** (botões só com o fundo): o sprite `static/icons.svg`, referenciado por todo `<use href="/icons.svg#i-…">`, não estava no projeto (é gerado por `tools/build_sprite.py`). Sprite regenerado com os 56 ícones usados; novos testes garantem que o arquivo existe, é servido como `image/svg+xml` e que todo id citado no HTML/JS (e os glifos genéricos de `app_kind` e dos atalhos fixos) existe nele.
+
+### Alterado
+- **Aba Controle sem rolagem**: capa → barra de progresso (logo abaixo) → título/artista/app → reprodução → volume → brilho → atalhos fixos (logo abaixo do brilho, em uma linha). A capa recebe a altura que sobra (container query sobre a área real, sem `vh`); retrato empilha, paisagem usa duas colunas; em altura curta volume e brilho viram uma linha. Navegadores sem container queries mantêm o layout simples (que rola). `tools/e2e_controle.py` valida 13 viewports.
 ### Adicionado
 - **Barra de progresso da música** (aba Controle): duração e posição reais da sessão de mídia do Windows (`GetTimelineProperties`), com toque/arraste para mudar a posição (`TryChangePlaybackPositionAsync`). `/api/nowplaying` passou a trazer `timeline {duration_ms, position_ms, seekable}` **somente quando o player informa** (sem ela, a barra fica indisponível com `--:--`: nada é inventado); novo `POST /api/nowplaying/seek` (`409` se o player não permite buscar). O painel avança a barra com o relógio local entre as consultas e só corrige desvios > 1,5 s.
 - **Capa grande** na aba Controle (quadrada, `object-fit: cover`), com título, artista e o app que toca **com o logo dele** (`/api/nowplaying` traz `app_id` quando o player é um app do catálogo).

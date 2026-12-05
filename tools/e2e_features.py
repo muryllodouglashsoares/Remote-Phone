@@ -59,9 +59,9 @@ with sync_playwright() as p:
 
     # ---- capa da faixa e atalhos fixos (aba Controle) ----
     pg.wait_for_function("document.querySelector('#now-cover').complete && !document.querySelector('#now-cover').hidden")
-    check("capa do álbum visível ao lado do título", pg.evaluate(
-        "(() => { const i = document.querySelector('#now-cover').getBoundingClientRect(), t = document.querySelector('#now-title').getBoundingClientRect();"
-        " return i.width >= 64 && i.right <= t.left && document.querySelector('#now-cover').naturalWidth > 0; })()"))
+    check("capa do álbum visível, com a barra de progresso logo abaixo e o título depois", pg.evaluate(
+        "(() => { const r = s => document.querySelector(s).getBoundingClientRect(), i = r('#now-cover'), b = r('#seek'), t = r('#now-title');"
+        " return i.width >= 64 && b.top >= i.bottom - 1 && b.top - i.bottom < 16 && t.top >= b.bottom - 1 && document.querySelector('#now-cover').naturalWidth > 0; })()"))
     check("glifo de música some quando há capa", pg.evaluate(
         "getComputedStyle(document.querySelector('#now-art .ic')).display") != "none" or pg.locator("#now-art.has-cover").count() == 1)
     pg.wait_for_selector("#pinned .tile")
